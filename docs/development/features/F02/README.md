@@ -1,10 +1,10 @@
 # F02 · Research project creation
 
-**Proposed for design approval.** A researcher can name a study and choose whether it is already under way or begins with a question. ResearchScribe saves that choice locally. Both paths start with **No folder selected**, so a researcher can create a project before deciding which evidence to share.
+**Design approved.** Sineth approved F02 in the project conversation after receiving the interactive preview link. A researcher can name a study and choose whether it is already under way or begins with a question. ResearchScribe saves that choice locally. Both paths start with **No folder selected**, so a researcher can create a project before deciding which evidence to share.
 
 The entry form comes from pages 27–28 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) and the [UI handoff](../../../design/researchscribe-ui-handoff-v3.zip). The research brief, document targets and source selection have their own roadmap features. F03 adds the project dashboard, and F04 adds workspace navigation.
 
-## Proposed screen
+## Screen
 
 Extend the F01 welcome screen when the local workspace is ready. Use a required project name and a single keyboard-operable radio group with two full-width cards. Leave the starting point unselected so the researcher makes the choice explicitly.
 
@@ -31,7 +31,7 @@ Project home       │ Welcome to ResearchScribe      Workspace details
 
 The desktop layout keeps F01's rail and inspector. On narrower screens the details move to a drawer and then below the form, with one action area. Preserve unsaved values when opening or closing the drawer or picker. Use visible focus, field-linked errors and a polite status announcement. During a save, disable submission and show **Creating project…**. On a recoverable failure, retain the entered values and allow retry.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
@@ -45,11 +45,17 @@ Project creation writes application metadata to the existing local data director
 
 ## Acceptance and researcher walkthrough
 
-1. Launch with the merged F01 instructions. On a fresh data directory, verify the welcome form appears after local storage is ready.
+1. From the repository root, run `npm --prefix web run build`. In the same terminal, run `f02_test_dir=$(mktemp -d)` and `RESEARCHSCRIBE_DATA_DIR="$f02_test_dir" uv run researchscribe`. Verify the welcome form appears after local storage is ready. Reuse the launch command in that terminal to reopen the same test workspace.
 2. Try saving with an empty or whitespace-only name, an overlong name, and no starting point. Verify the form identifies the field and preserves the other input.
 3. Create one project with each starting point. Each opens a home that shows the saved name and mode with **No folder selected**. Restart against the same data directory and reopen both from the picker.
 4. Exercise slow and interrupted saves. Verify repeated submission of the same request opens the original project and leaves a single saved row. Make storage temporarily unavailable and confirm the form retains its values and can retry after recovery.
 5. Verify the API rejects unauthenticated reads and unauthenticated or cross-origin writes, and that an unknown ID produces a clear missing-project state. Confirm upgrading from F01 preserves existing application metadata.
 6. At desktop and phone widths, use the keyboard to select a card, submit the form and open and close the picker. Verify visible focus and that the form stays usable without horizontal scrolling.
 
-The implementation review will include automated migration, API and browser checks, a manual browser walkthrough, observed results and any remaining gaps.
+## Verification record
+
+The production build, three repository checks, five Python integration checks and two Playwright Chrome journeys passed. The F02 journey verified field validation, both starting points, failure and recovery with real SQLite storage, retry after a lost response, reload of the saved project URL, and reopening after restarting the local server. It also verified phone-width layout and keyboard focus in the saved-project picker. Python checks covered F01 database migration and preservation of existing data, concurrent retries, conflicting requests, session and origin checks, and recovery after blocked storage.
+
+In a separate Chrome walkthrough, the desktop form showed both starting points and **No folder selected**. Creating the sample study Orchard opened a project home with the saved name, starting point, and folder status. Returning home and opening the picker loaded Orchard again. [Desktop screenshot](create-project.png).
+
+Local browser verification used Chrome and the printed launch link. A full screen-reader audit and other browsers were outside this verification. The Python test client emitted the existing dependency deprecation warning. Final researcher walkthrough and approval are pending.

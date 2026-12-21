@@ -28,4 +28,6 @@ The launcher opens the welcome screen in your browser. For a terminal-only launc
 
 Application storage defaults to `~/.local/share/researchscribe`. Set `RESEARCHSCRIBE_DATA_DIR` to choose another application data directory. If storage is unavailable, correct write access or the directory location and select Retry. Restart the launcher after changing the environment variable.
 
+Name a study and choose **Connect an ongoing project** or **Begin with a question**, then select **Create project**. **Open saved project** lets you reopen a local project after restarting. Projects begin with **No folder selected**. See the [F02 walkthrough](docs/development/features/F02/README.md) for test steps.
+
 See the [F01 feature record and walkthrough](docs/development/features/F01/README.md) for review steps. Run the foundation checks with `python3 -m unittest discover -s tests/repository -v` and the launch checks with `uv run python -m unittest discover -s tests/bootstrap -v`. For browser checks, build the UI, run `npm --prefix web exec -- playwright install chromium`, then `npm --prefix web exec -- playwright test web/tests/launch.spec.ts`.
