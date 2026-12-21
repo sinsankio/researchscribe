@@ -19,6 +19,24 @@ button { min-height: 44px; padding: 8px 20px; background: #214d46; color: white;
 :focus-visible { outline: 3px solid #996120; outline-offset: 3px; }
 .details { display: none; }
 dialog { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(360px,100%); border: 1px solid #becdc5; padding: 32px; }
+.project-content { max-width: 640px; overflow-wrap: anywhere; }
+form.project-content { margin-top: 32px; }
+.project-label, .project-content legend { font-weight: 650; }
+#project-name { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 12px; border: 1px solid #83968f; border-radius: 6px; font: inherit; }
+.project-content fieldset { min-width: 0; margin: 24px 0 0; padding: 0; border: 0; }
+.project-content legend { margin-bottom: 8px; padding: 0; }
+.project-mode { display: flex; align-items: start; gap: 12px; padding: 16px; margin-bottom: 8px; border: 1px solid #cdd5ce; border-radius: 8px; background: white; cursor: pointer; }
+.project-mode:has(:checked) { background: #e0ede6; border-color: #214d46; }
+.project-mode input { margin-top: 6px; accent-color: #214d46; }
+.project-mode small, .project-list small { display: block; font-size: .9rem; }
+.project-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 24px 0 8px; }
+.project-error { color: #96291f; }
+.secondary { color: #214d46; background: white; border: 1px solid #83968f; }
+button:disabled { opacity: .65; cursor: wait; }
+.project-list { padding: 0; list-style: none; }
+.project-list button { width: 100%; margin-bottom: 8px; text-align: left; overflow-wrap: anywhere; }
+.project-back { display: inline-flex; align-items: center; min-height: 44px; color: #214d46; margin: 8px; }
+.details { margin-top: 16px; }
 @media (max-width:1199px) {
   .shell { grid-template-columns: 76px minmax(0,1fr); }
   header a { width: auto; } header strong,aside span,aside small,.inspector { display:none; }
@@ -28,5 +46,6 @@ dialog { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(360px,
   .shell { display:block; } aside,.details,header small { display:none; }
   .inspector { display:block; border:0; border-top:1px solid #cdd5ce; }
   main,.inspector { padding:24px; }
+  .project-actions button { flex: 1 1 12rem; }
 }
 

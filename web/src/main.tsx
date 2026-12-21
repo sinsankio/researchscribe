@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Projects } from './projects'
 import './style.css'
 
 type State = 'checking' | 'ready' | 'storage' | 'session' | 'offline'
@@ -26,16 +27,21 @@ function Welcome() {
   }
   useEffect(() => { void check() }, [])
   const details = <><h2>Workspace details</h2><dl><dt>Local storage</dt><dd>{state === 'ready' ? 'Ready' : state === 'storage' ? 'Unavailable' : 'Unconfirmed'}</dd><dt>Research folder</dt><dd>No folder selected</dd></dl></>
+  const welcome = <><h1>Welcome to ResearchScribe</h1><p>Your research, thoughtfully documented.</p></>
   return <div className="shell">
     <header><a href="/" aria-label="ResearchScribe home"><b>RS</b><strong>ResearchScribe</strong></a><span>Project home</span><small>No folder selected</small></header>
     <aside><span>Project home</span><small>Project execution<br/>Disabled</small></aside>
-    <main><h1>Welcome to ResearchScribe</h1><p>Your research, thoughtfully documented.</p>
+    <main>
+      {state === 'ready' ? <Projects>{welcome}
+        <p role="status">Local workspace ready</p>
+      </Projects> : <>{welcome}
       <section aria-live="polite"><h2>{labels[state]}</h2>
         {state === 'storage' && <p>Allow write access to the application data directory, then retry.</p>}
         {state === 'session' && <p>Restart ResearchScribe and open the new launch link.</p>}
         {state === 'offline' && <p>Check that ResearchScribe is running, then retry.</p>}
       </section>
       {(state === 'storage' || state === 'offline') && <button className="retry" onClick={check}>Retry</button>}
+      </>}
       <button className="details" onClick={() => dialog.current?.showModal()}>Workspace details</button>
     </main>
     <section className="inspector">{details}</section>
