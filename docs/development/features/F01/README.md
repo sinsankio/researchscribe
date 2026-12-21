@@ -44,4 +44,10 @@ The implementation PR should include automated API, launcher and UI checks, an a
 
 The production build passed. All three repository checks and both bootstrap integration tests passed. In Chrome the live application recovered from an unavailable storage location after Retry, remained ready on refresh and rejected a consumed launch link. At 1000 px the details drawer opened by keyboard and Escape returned focus. At 390 px storage details appeared inline without horizontal overflow.
 
-A separate Chrome launch at 1440 px showed the full rail, approved tagline, ready status and folder-access details. [Desktop screenshot](welcome.png). Browser verification used the one-time link printed by the launcher. Default desktop-browser selection remains for researcher verification. The Python test client emitted a dependency deprecation warning. Final researcher approval is pending.
+A separate Chrome launch at 1440 px showed the full rail, approved tagline, ready status and folder-access details. [Desktop screenshot](welcome.png). Browser verification used the one-time link printed by the launcher. The Python test client emitted a dependency deprecation warning.
+
+## Acceptance and merge checkpoint
+
+Sineth recorded final acceptance in the project conversation with “F01 PR is accepted and merged to remote main.” The conversation gives the decision without details of the researcher's walkthrough. GitHub confirms [PR #2](https://github.com/sinsankio/researchscribe/pull/2) merged on 2026-12-21 at `309e188097c9cb17ba1b1b9bcb3285f801613ade`. Both foundation and bootstrap checks passed for the push and PR.
+
+Local main was fast-forwarded to the same two-parent merge commit and verified clean. The production frontend build, three foundation checks, two bootstrap integration tests and live Chrome walkthrough all passed on merged main. The Chrome walkthrough used the printed launch link. The results cover local launch, storage failure and retry, session refresh, and responsive layouts. Default-browser auto-opening was outside the post-merge walkthrough.
