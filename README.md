@@ -13,4 +13,19 @@ ResearchScribe is a planned local-first web application for turning research evi
 - [F00 initialization and manual verification](docs/development/features/F00/README.md)
 - [Development workflow](AGENTS.md)
 
-The current checkpoint covers the repository foundation. Application launch and its first browser screen belong to F01. To check the foundation locally, run `python3 -m unittest discover -s tests/repository -v` from this directory.
+## Launch the local workspace
+
+Use Python 3.12 or newer, uv and Node 22.12 or newer. From the repository root run:
+
+```sh
+uv sync --locked
+npm --prefix web ci
+npm --prefix web run build
+uv run researchscribe
+```
+
+The launcher opens the welcome screen in your browser. For a terminal-only launch use `uv run researchscribe --no-browser` and open the printed one-time link. Refresh the welcome page to reuse your session. Ctrl+C stops the server. Start it again for a fresh session.
+
+Application storage defaults to `~/.local/share/researchscribe`. Set `RESEARCHSCRIBE_DATA_DIR` to choose another application data directory. If storage is unavailable, correct write access or the directory location and select Retry. Restart the launcher after changing the environment variable.
+
+See the [F01 feature record and walkthrough](docs/development/features/F01/README.md) for review steps. Run the foundation checks with `python3 -m unittest discover -s tests/repository -v` and the launch checks with `uv run python -m unittest discover -s tests/bootstrap -v`. For browser checks, build the UI, run `npm --prefix web exec -- playwright install chromium`, then `npm --prefix web exec -- playwright test web/tests/launch.spec.ts`.

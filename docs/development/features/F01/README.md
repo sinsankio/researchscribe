@@ -39,3 +39,9 @@ During startup the status reads “Checking local workspace…”. On storage fa
 5. Exercise desktop, collapsed-rail and narrow layouts with keyboard navigation. Check readable status, drawer focus return and Retry behavior.
 
 The implementation PR should include automated API, launcher and UI checks, an actual browser walkthrough, observed results and any coverage gaps. Researcher final acceptance follows that review.
+
+## Verification record
+
+The production build passed. All three repository checks and both bootstrap integration tests passed. In Chrome the live application recovered from an unavailable storage location after Retry, remained ready on refresh and rejected a consumed launch link. At 1000 px the details drawer opened by keyboard and Escape returned focus. At 390 px storage details appeared inline without horizontal overflow.
+
+A separate Chrome launch at 1440 px showed the full rail, approved tagline, ready status and folder-access details. [Desktop screenshot](welcome.png). Browser verification used the one-time link printed by the launcher. Default desktop-browser selection remains for researcher verification. The Python test client emitted a dependency deprecation warning. Final researcher approval is pending.

@@ -1,3 +1,4 @@
+import argparse
 import os
 from pathlib import Path
 import secrets
@@ -11,6 +12,9 @@ from app.api.bootstrap import create_app
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-browser", action="store_true", help="Print the one-time link instead of opening the browser")
+    options = parser.parse_args()
     assets = Path.cwd() / "web/dist"
     if not (assets / "index.html").is_file():
         sys.exit("From the repository root run npm --prefix web ci && npm --prefix web run build, then relaunch.")
@@ -27,7 +31,7 @@ def main():
         url = f"http://127.0.0.1:{port}/launch?token={token}"
         print(f"Local workspace: http://127.0.0.1:{port}", flush=True)
         try:
-            opened = webbrowser.open(url)
+            opened = not options.no_browser and webbrowser.open(url)
         except (OSError, webbrowser.Error):
             opened = False
         if not opened:
