@@ -1,0 +1,36 @@
+import os
+from pathlib import Path
+import secrets
+import socket
+import sys
+import webbrowser
+
+import uvicorn
+
+from app.api.bootstrap import create_app
+
+
+def main():
+    assets = Path.cwd() / "web/dist"
+    if not (assets / "index.html").is_file():
+        sys.exit("From the repository root run npm --prefix web ci && npm --prefix web run build, then relaunch.")
+    storage = Path(os.environ.get("RESEARCHSCRIBE_DATA_DIR") or Path.home() / ".local/share/researchscribe")
+    token = secrets.token_urlsafe(32)
+    with socket.socket() as listener:
+        try:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+        except OSError:
+            sys.exit("Cannot open a local port. Allow loopback access and retry.")
+        port = listener.getsockname()[1]
+        app = create_app(port, assets, storage, token)
+        url = f"http://127.0.0.1:{port}/launch?token={token}"
+        print(f"Local workspace: http://127.0.0.1:{port}", flush=True)
+        try:
+            opened = webbrowser.open(url)
+        except (OSError, webbrowser.Error):
+            opened = False
+        if not opened:
+            print(f"Open this one-time link in your browser: {url}", flush=True)
+        uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False)).run(sockets=[listener])
+

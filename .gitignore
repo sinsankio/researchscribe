@@ -17,3 +17,5 @@ test-results/
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
+
+*.egg-info/
