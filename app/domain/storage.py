@@ -3,7 +3,7 @@ from pathlib import Path
 import sqlite3
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def migrate(db: sqlite3.Connection, version: int):
@@ -28,7 +28,15 @@ def migrate(db: sqlite3.Connection, version: int):
             )
         """)
         db.execute("INSERT INTO application_settings VALUES (1, 'system', 1, 1)")
-        db.execute("PRAGMA user_version = 2")
+    if version < 3:
+        db.execute("""
+            CREATE TABLE project_workflows (
+                project_id TEXT PRIMARY KEY NOT NULL REFERENCES projects(id),
+                definition_version INTEGER NOT NULL,
+                initialized_at TEXT NOT NULL
+            )
+        """)
+        db.execute("PRAGMA user_version = 3")
 
 
 @contextmanager
@@ -36,6 +44,7 @@ def workspace_database(directory: Path, *, write: bool = False):
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(sqlite3.connect(directory / "workspace.sqlite3", timeout=1)) as db:
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
         with db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if write or version != SCHEMA_VERSION:
