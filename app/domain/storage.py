@@ -3,7 +3,7 @@ from pathlib import Path
 import sqlite3
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def migrate(db: sqlite3.Connection, version: int):
@@ -36,7 +36,40 @@ def migrate(db: sqlite3.Connection, version: int):
                 initialized_at TEXT NOT NULL
             )
         """)
-        db.execute("PRAGMA user_version = 3")
+    if version < 4:
+        db.execute("""
+            CREATE TABLE reviews (
+                id TEXT PRIMARY KEY NOT NULL,
+                project_id TEXT NOT NULL REFERENCES project_workflows(project_id),
+                target_key TEXT NOT NULL,
+                target_label TEXT NOT NULL,
+                phase_key TEXT NOT NULL,
+                UNIQUE (project_id, target_key, phase_key)
+            )
+        """)
+        db.execute("""
+            CREATE TABLE review_candidates (
+                id TEXT PRIMARY KEY NOT NULL,
+                review_id TEXT NOT NULL REFERENCES reviews(id),
+                revision INTEGER NOT NULL CHECK (revision > 0),
+                title TEXT NOT NULL,
+                preview TEXT NOT NULL,
+                inputs TEXT NOT NULL,
+                UNIQUE (review_id, revision)
+            )
+        """)
+        db.execute("""
+            CREATE TABLE review_decisions (
+                candidate_id TEXT PRIMARY KEY NOT NULL REFERENCES review_candidates(id),
+                request_key TEXT NOT NULL UNIQUE,
+                request_digest TEXT NOT NULL,
+                action TEXT NOT NULL CHECK (action IN ('approve', 'request_changes')),
+                feedback TEXT NOT NULL CHECK (action = 'approve' OR length(trim(feedback)) > 0),
+                reviewer TEXT NOT NULL,
+                decided_at TEXT NOT NULL
+            )
+        """)
+        db.execute("PRAGMA user_version = 4")
 
 
 @contextmanager

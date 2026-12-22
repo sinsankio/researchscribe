@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { ApprovalsPage } from './approvals'
 import { PhasesPage } from './phases'
 import { projectHome, readWorkspaceRoute } from './routes'
 import { SettingsPage, useApplicationSettings } from './settings'
@@ -192,6 +193,10 @@ export function Projects({ children }: { children: ReactNode }) {
       </div>
     }
     if (!current || route.kind !== 'project') return <p role="status">Opening project…</p>
+    if (route.section === 'approvals') {
+      return <ApprovalsPage key={route.home + '/' + (route.reviewId ?? '')}
+        id={current.id} home={route.home} reviewId={route.reviewId} />
+    }
     if (route.section === 'phases') {
       return <PhasesPage key={current.id} id={current.id} home={route.home} phaseKey={route.phaseKey} />
     }
