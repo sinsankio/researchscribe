@@ -1,8 +1,8 @@
 # F04 · Workspace navigation
 
-**Proposed for design approval.** A researcher can tell which project and section are open, return to its dashboard, or switch to another saved project from the same navigation controls. F04 applies the desktop rail and narrow-screen menu from pages 27–28 and 49 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) and the [UI handoff](../../../design/researchscribe-ui-handoff-v3.zip).
+**Design approved.** On 2026-12-22 Sineth approved the F04 scope and navigation design for implementation in the project conversation. A researcher can tell which project and section are open, return to its dashboard, or switch to another saved project from the same controls. F04 applies the desktop rail and narrow-screen menu from pages 27–28 and 49 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) and the [UI handoff](../../../design/researchscribe-ui-handoff-v3.zip).
 
-## Proposed interface
+## Workspace interface
 
 ```text
 Desktop
@@ -31,7 +31,7 @@ Show destinations as their features ship. At F04, **Project home** is the projec
 
 Closing the drawer by Escape or **Close** returns focus to **Menu**. Choosing **Open saved project** closes the drawer and opens the picker. Canceling that picker returns focus to **Menu** on compact screens or to the rail action on desktop. Selecting a different project moves focus to the new dashboard heading. Opening and closing the picker on the welcome screen preserves the in-progress project form.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
@@ -43,11 +43,17 @@ Closing the drawer by Escape or **Close** returns focus to **Menu**. Choosing **
 
 ## Acceptance and researcher walkthrough
 
-1. Open a saved project on desktop. Check that its name appears above the dashboard, **Project home** is marked current, and **Open saved project** is available from the rail.
+1. Open a saved project on desktop. Use the existing launch instructions and create two sample projects if needed. Check that the project name appears above the dashboard, **Project home** is marked current, and **Open saved project** is available from the rail.
 2. Switch between two saved projects. Check the address, breadcrumb and dashboard name agree. Refresh the page, then use Back and Forward and verify that each view follows the URL.
 3. At tablet and phone widths, open **Menu** using the keyboard. Close it with Escape, reopen it, then open and cancel the project picker. Verify focus returns to the menu trigger and the access panel remains reachable.
 4. Try an unavailable section URL for an existing project and follow its recovery link. Try a missing project ID and verify the recovery link leads to the welcome screen.
 5. From the welcome form, type a sample name and select a starting point. Open and cancel the picker. Confirm the unsaved name and selection are preserved.
 6. Check a long project name at phone width. The breadcrumb should remain readable and the menu accessible without horizontal scrolling.
 
-The implementation review will include browser tests and a live walkthrough on desktop and at compact widths.
+## Verification record
+
+The production build, eight Python checks and four Chrome tests passed. The F04 test covered existing project links, active-page indication, switching projects, refresh and browser history, recovery from an unavailable section, and preservation of the welcome form. At 1000 px and 320 px it verified that Escape returns focus from both the menu and picker and that a long project name fits without horizontal scrolling.
+
+In a separate walkthrough of the running application, I created two sample projects, switched from the desktop rail, then opened the compact menu and switched again. The breadcrumb and dashboard showed the selected study. [Desktop rail](desktop.png) · [Compact menu](compact-menu.png).
+
+Local verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. Final researcher acceptance is pending.
