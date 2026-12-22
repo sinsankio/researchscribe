@@ -1,35 +1,12 @@
-from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-import sqlite3
 from uuid import uuid4
+
+from app.domain.storage import workspace_database
 
 
 class RequestConflict(Exception):
     pass
-
-
-@contextmanager
-def workspace_database(directory: Path, *, write: bool = False):
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with closing(sqlite3.connect(directory / "workspace.sqlite3", timeout=1)) as db:
-        db.row_factory = sqlite3.Row
-        with db:
-            if write or db.execute("PRAGMA user_version").fetchone()[0] == 0:
-                db.execute("BEGIN IMMEDIATE")
-                if db.execute("PRAGMA user_version").fetchone()[0] == 0:
-                    db.execute("CREATE TABLE IF NOT EXISTS app_metadata (key TEXT PRIMARY KEY, value TEXT)")
-                    db.execute("""
-                        CREATE TABLE projects (
-                            id TEXT PRIMARY KEY,
-                            name TEXT NOT NULL,
-                            entry_mode TEXT NOT NULL CHECK (entry_mode IN ('ongoing', 'question')),
-                            created_at TEXT NOT NULL,
-                            request_key TEXT NOT NULL UNIQUE
-                        )
-                    """)
-                    db.execute("PRAGMA user_version = 1")
-            yield db
 
 
 PROJECT_FIELDS = "id, name, entry_mode, created_at"

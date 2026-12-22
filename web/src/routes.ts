@@ -1,6 +1,7 @@
 export type WorkspaceRoute =
   | { kind: 'welcome' }
-  | { kind: 'project'; id: string; home: string; atHome: boolean }
+  | { kind: 'settings' }
+  | { kind: 'project'; id: string; home: string; section: 'home' | 'settings' | 'unavailable' }
   | { kind: 'unavailable' }
 
 export function projectHome(id: string) {
@@ -10,12 +11,15 @@ export function projectHome(id: string) {
 export function readWorkspaceRoute(): WorkspaceRoute {
   const hash = window.location.hash
   if (hash === '' || hash === '#' || hash === '#/') return { kind: 'welcome' }
+  if (hash === '#/settings' || hash === '#/settings/') return { kind: 'settings' }
 
   const match = /^#\/projects\/([^/]+)(\/.*)?$/.exec(hash)
   if (!match) return { kind: 'unavailable' }
   try {
     const id = decodeURIComponent(match[1])
-    return { kind: 'project', id, home: projectHome(id), atHome: !match[2] || match[2] === '/' }
+    const path = match[2]?.replace(/\/$/, '')
+    const section = !path ? 'home' : path === '/settings' ? 'settings' : 'unavailable'
+    return { kind: 'project', id, home: projectHome(id), section }
   } catch {
     return { kind: 'unavailable' }
   }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { projectHome, readWorkspaceRoute } from './routes'
+import { SettingsPage, useApplicationSettings } from './settings'
 import { Workspace } from './workspace'
 
 const modes = {
@@ -25,6 +26,7 @@ type DashboardState =
   | { kind: 'error'; message: string; retryable: boolean }
 
 export function Projects({ children }: { children: ReactNode }) {
+  const settings = useApplicationSettings()
   const [route, setRoute] = useState(readWorkspaceRoute)
   const id = route.kind === 'project' ? route.id : ''
   const [loaded, setLoaded] = useState<{ id: string; state: DashboardState }>()
@@ -188,7 +190,8 @@ export function Projects({ children }: { children: ReactNode }) {
       </div>
     }
     if (!current || route.kind !== 'project') return <p role="status">Opening project…</p>
-    if (!route.atHome) return <div className="project-content">
+    if (route.section === 'settings') return <SettingsPage settings={settings} />
+    if (route.section === 'unavailable') return <div className="project-content">
       <h1 ref={heading} tabIndex={-1}>Section unavailable</h1>
       <p>This section is unavailable for {current.name}.</p>
       <a className="project-back" href={route.home}>Back to project home</a>
@@ -209,9 +212,10 @@ export function Projects({ children }: { children: ReactNode }) {
   }
 
   const navigation = current && route.kind === 'project'
-    ? { name: current.name, home: route.home, current: route.atHome } : undefined
-  return <Workspace storage="Ready" project={navigation} openPicker={openPicker}>
-    {route.kind !== 'welcome' ? renderProject() : <>
+    ? { name: current.name, home: route.home, section: route.section } : undefined
+  const settingsLink = route.kind === 'settings' ? 'current' : route.kind === 'welcome' ? 'available' : undefined
+  return <Workspace storage="Ready" project={navigation} openPicker={openPicker} settings={settingsLink}>
+    {route.kind === 'settings' ? <SettingsPage settings={settings} /> : route.kind !== 'welcome' ? renderProject() : <>
     {children}
     <form className="project-content" noValidate onSubmit={save}>
       <label className="project-label" htmlFor="project-name">Project name</label>
