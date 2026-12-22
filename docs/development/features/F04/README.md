@@ -56,4 +56,4 @@ The production build, eight Python checks and four Chrome tests passed. The F04 
 
 In a separate walkthrough of the running application, I created two sample projects, switched from the desktop rail, then opened the compact menu and switched again. The breadcrumb and dashboard showed the selected study. [Desktop rail](desktop.png) · [Compact menu](compact-menu.png).
 
-Local verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. Final researcher acceptance is pending.
+Local verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. [PR #5](https://github.com/sinsankio/researchscribe/pull/5) is open for the final researcher walkthrough and approval.
