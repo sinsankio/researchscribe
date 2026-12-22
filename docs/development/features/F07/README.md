@@ -51,4 +51,10 @@ The production build and sixteen Python checks passed. Contract tests verified s
 
 In a separate Chrome walkthrough I created Orchard, opened Phases before initialization, returned to the dashboard to initialize, and then inspected **Select sources**. The desktop overview showed the saved sequence and prerequisites. The phone-width detail showed source scope and assessment together. [Desktop overview](phases.png) · [Compact phase detail](phase-detail.png).
 
-The live walkthrough used Chrome with a resized viewport. A physical phone, a screen reader, and real target decisions were outside this verification. [PR #8](https://github.com/sinsankio/researchscribe/pull/8) is open for the final researcher walkthrough and approval.
+The live walkthrough used Chrome with a resized viewport. A physical phone, a screen reader, and real target decisions were outside this verification.
+
+## Merge checkpoint
+
+Sineth confirmed that PR #8 had merged and requested that F08 begin. GitHub confirmed [PR #8](https://github.com/sinsankio/researchscribe/pull/8) merged on 2026-12-22 at `493fc6ec5050fcda84bf3baa2b590a71a1367d3a`. All four GitHub checks passed. The conversation records the merge confirmation and request to proceed.
+
+Local main was fast-forwarded to the same two-parent merge commit. The production build, three foundation tests, thirteen integration tests, and seven live Chrome tests passed on the merged checkout.
