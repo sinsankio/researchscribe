@@ -100,7 +100,8 @@ test('create both kinds of project, recover a save and reopen after restart', as
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Orchard' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Back to project home' }).click()
+    await page.getByRole('link', { name: 'Create another project' }).click()
+    await expect(name).toBeFocused()
     await page.setViewportSize({ width: 390, height: 844 })
     await name.fill('New study')
     const question = page.getByRole('radio', { name: /Begin with a question/ })
@@ -128,5 +129,86 @@ test('create both kinds of project, recover a save and reopen after restart', as
   } finally {
     await application.stop()
     await rm(temp, { recursive: true, force: true })
+  }
+})
+
+test('dashboard switches saved projects, follows history and recovers failed reads', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-dashboard-test-'))
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(link)
+    const [ongoing, question] = await Promise.all(['ongoing', 'question'].map(async entryMode => {
+      const response = await page.request.post(origin + '/v1/projects', {
+        data: { name: 'Orchard', entry_mode: entryMode },
+        headers: { Origin: origin, 'Idempotency-Key': entryMode },
+      })
+      expect(response.status()).toBe(201)
+      return response.json()
+    }))
+
+    const ongoingUrl = origin + '/#/projects/' + ongoing.id
+    const questionUrl = origin + '/#/projects/' + question.id
+    await page.goto(ongoingUrl)
+    const dashboard = page.getByRole('region', { name: 'Project details' })
+    const access = page.locator('.inspector')
+    await expect(dashboard.getByText('Connect an ongoing project')).toBeVisible()
+    await expect(dashboard.locator('time')).toHaveAttribute('datetime', ongoing.created_at)
+    await expect(access.getByText('No folder selected')).toBeVisible()
+    await expect(access.getByText('Disabled', { exact: true })).toBeVisible()
+
+    const open = page.getByRole('button', { name: 'Open saved project' })
+    await open.focus()
+    await page.keyboard.press('Enter')
+    const picker = page.getByRole('dialog', { name: 'Open saved project' })
+    const current = picker.getByRole('button', { name: /Orchard.*Connect an ongoing project/ })
+    await expect(current).toHaveAttribute('aria-current', 'true')
+    await page.keyboard.press('Escape')
+    await expect(open).toBeFocused()
+    await open.click()
+
+    await page.route(url => url.pathname === '/v1/projects/' + question.id, route => route.abort(), { times: 1 })
+    await picker.getByRole('button', { name: /Orchard.*Begin with a question/ }).click()
+    await expect(page).toHaveURL(questionUrl)
+    await expect(dashboard).toBeHidden()
+    await expect(page.getByRole('alert')).toContainText('Could not open the project')
+    await page.getByRole('button', { name: 'Retry opening project' }).click()
+    await expect(dashboard.getByText('Begin with a question')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Orchard' })).toBeFocused()
+
+    await page.goBack()
+    await expect(page).toHaveURL(ongoingUrl)
+    await expect(dashboard.getByText('Connect an ongoing project')).toBeVisible()
+    await page.goForward()
+    await expect(page).toHaveURL(questionUrl)
+    await expect(dashboard.getByText('Begin with a question')).toBeVisible()
+    await page.reload()
+    await expect(dashboard.getByText('Begin with a question')).toBeVisible()
+
+    await page.setViewportSize({ width: 1000, height: 768 })
+    const accessButton = page.getByRole('button', { name: 'Research access' })
+    await accessButton.click()
+    const accessDrawer = page.getByRole('dialog', { name: 'Research access' })
+    await expect(accessDrawer.getByText('No folder selected')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(accessButton).toBeFocused()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(access.getByText('No folder selected')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+    await page.route(url => url.pathname === '/v1/projects/' + question.id, route =>
+      route.fulfill({ status: 401 }), { times: 1 })
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText('Restart ResearchScribe')
+    await expect(page.getByRole('button', { name: 'Retry opening project' })).toHaveCount(0)
+    await page.goto(origin + '/#/projects/missing')
+    await expect(page.getByRole('alert')).toContainText('This project could not be found.')
+    await page.getByRole('link', { name: 'Back to project home' }).click()
+    await expect(page.getByLabel('Project name')).toBeFocused()
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
   }
 })
