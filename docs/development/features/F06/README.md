@@ -60,4 +60,10 @@ The production build, fourteen Python checks and six live Chrome tests passed. T
 
 In a separate Chrome walkthrough I created Orchard through the form, initialized its workflow and refreshed the dashboard. All seven phases and the next setup step were still shown. I created a second study, confirmed it remained uninitialized, then switched back to Orchard and saw its saved workflow. [Initialized dashboard screenshot](initialized-workflow.png).
 
-Local browser verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. [PR #7](https://github.com/sinsankio/researchscribe/pull/7) is open for the final researcher walkthrough and approval.
+Local browser verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification.
+
+## Merge checkpoint
+
+Sineth confirmed that PR #7 had merged and requested that F07 begin. GitHub confirmed [PR #7](https://github.com/sinsankio/researchscribe/pull/7) merged on 2026-12-22 at `92d0d29f2d0006e86623cbdc2fbf7f3e7e45f635`. All four GitHub checks passed. The conversation records the merge confirmation and request to proceed.
+
+Local main was fast-forwarded to the same two-parent merge commit. The production build, three foundation tests, eleven integration tests, and six live Chrome tests passed on the merged checkout.

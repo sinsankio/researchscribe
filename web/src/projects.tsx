@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { PhasesPage } from './phases'
 import { projectHome, readWorkspaceRoute } from './routes'
 import { SettingsPage, useApplicationSettings } from './settings'
 import { WorkflowCard } from './workflow'
@@ -191,6 +192,9 @@ export function Projects({ children }: { children: ReactNode }) {
       </div>
     }
     if (!current || route.kind !== 'project') return <p role="status">Opening project…</p>
+    if (route.section === 'phases') {
+      return <PhasesPage key={current.id} id={current.id} home={route.home} phaseKey={route.phaseKey} />
+    }
     if (route.section === 'settings') return <SettingsPage settings={settings} />
     if (route.section === 'unavailable') return <div className="project-content">
       <h1 ref={heading} tabIndex={-1}>Section unavailable</h1>

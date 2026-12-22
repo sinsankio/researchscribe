@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -62,7 +63,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.client.get(url).json()["state"], "not_initialized")
         with (
             patch.object(workflows, "CURRENT_DEFINITION_VERSION", 2),
-            patch.dict(workflows.DEFINITIONS, {2: (("requirements", "Updated requirements"),)}),
+            patch.dict(workflows.DEFINITIONS, {2: (replace(workflows.DEFINITIONS[1][0], label="Updated requirements"),)}),
         ):
             self.assertEqual(self.client.put(url, headers=self.headers).json()["definition_version"], 2)
             self.assertEqual(self.client.get(self.url).json(), first.json())
@@ -87,3 +88,31 @@ class WorkflowTests(unittest.TestCase):
         with closing(sqlite3.connect(self.data / "workspace.sqlite3")) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM project_workflows").fetchone(), (1,))
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_phase_view_reads_pinned_definition_and_prerequisites(self):
+        phases_url = self.url.removesuffix("/workflow") + "/phases"
+        self.assertEqual(self.client.get(phases_url).status_code, 401)
+        self.sign_in()
+        self.assertEqual(self.client.get("/v1/projects/missing/phases").status_code, 404)
+        before = self.client.get(phases_url).json()
+        self.assertEqual(before["state"], "workflow_required")
+        self.assertEqual(before["phases"], [])
+        self.assertEqual(self.client.get(self.url).json()["state"], "not_initialized")
+
+        initialized = self.client.put(self.url, headers=self.headers).json()
+        with patch.object(workflows, "CURRENT_DEFINITION_VERSION", 2):
+            view = self.client.get(phases_url).json()
+        self.assertEqual(view["definition_version"], initialized["definition_version"])
+        self.assertEqual(view["state"], "target_required")
+        keys = [phase["key"] for phase in initialized["phases"]]
+        self.assertEqual([phase["key"] for phase in view["phases"]], keys)
+        self.assertEqual([phase["predecessor_key"] for phase in view["phases"]], [None, *keys[:-1]])
+        self.assertTrue(all(phase["blocker"] == "target_required" for phase in view["phases"]))
+        self.assertEqual(len(view["phases"][1]["review"]), 2)
+
+    def test_phase_eligibility_uses_only_the_selected_targets_approvals(self):
+        target_approvals = {"thesis": frozenset({"requirements"}), "paper": frozenset()}
+        self.assertIsNone(workflows.phase_blocker("requirements", target_approvals["thesis"]))
+        self.assertEqual(workflows.phase_blocker("requirements", target_approvals["paper"]), "prerequisite_required")
+        self.assertEqual(workflows.phase_blocker(None, None), "target_required")
+        self.assertIsNone(workflows.phase_blocker(None, target_approvals["paper"]))

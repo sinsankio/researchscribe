@@ -37,3 +37,5 @@ Open **Settings** from the welcome screen or workspace menu to choose an appeara
 See the [F01 feature record and walkthrough](docs/development/features/F01/README.md) for review steps. Run the foundation checks with `python3 -m unittest discover -s tests/repository -v` and the launch checks with `uv run python -m unittest discover -s tests/bootstrap -v`. For browser checks, build the UI, run `npm --prefix web exec -- playwright install chromium`, then `npm --prefix web exec -- playwright test web/tests/launch.spec.ts`.
 
 From a project dashboard, select **Initialize workflow** to save the seven-phase plan for that project. The dashboard shows its saved phase order and the next setup step. See the [F06 workflow walkthrough](docs/development/features/F06/README.md).
+
+Select **Phases** in project navigation or **View phases** on the initialized workflow to see the sequence, prerequisites, and what each phase covers. See the [F07 phase walkthrough](docs/development/features/F07/README.md).
