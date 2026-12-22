@@ -10,7 +10,7 @@ The researcher approved the ResearchScribe proposal and the feature-by-feature d
 | F03 | Application foundation | [Project dashboard](features/F03/README.md) | Approved and merged |
 | F04 | Application foundation | [Workspace navigation](features/F04/README.md) | Approved and merged |
 | F05 | Application foundation | [Application settings](features/F05/README.md) | Approved and merged |
-| F06 | Workflow and approval management | [Workflow initialization](features/F06/README.md) | Awaiting design approval |
+| F06 | Workflow and approval management | [Workflow initialization](features/F06/README.md) | Awaiting researcher verification |
 | F07 | Workflow and approval management | Phase management | Locked |
 | F08 | Workflow and approval management | Approval management | Locked |
 | F09 | Workflow and approval management | Revision history | Locked |

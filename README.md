@@ -35,3 +35,5 @@ The project dashboard shows the saved starting point, creation date and research
 Open **Settings** from the welcome screen or workspace menu to choose an appearance and control whether launch opens the browser. Save changes to apply appearance immediately and startup behavior on the next launch. See the [F05 settings walkthrough](docs/development/features/F05/README.md).
 
 See the [F01 feature record and walkthrough](docs/development/features/F01/README.md) for review steps. Run the foundation checks with `python3 -m unittest discover -s tests/repository -v` and the launch checks with `uv run python -m unittest discover -s tests/bootstrap -v`. For browser checks, build the UI, run `npm --prefix web exec -- playwright install chromium`, then `npm --prefix web exec -- playwright test web/tests/launch.spec.ts`.
+
+From a project dashboard, select **Initialize workflow** to save the seven-phase plan for that project. The dashboard shows its saved phase order and the next setup step. See the [F06 workflow walkthrough](docs/development/features/F06/README.md).

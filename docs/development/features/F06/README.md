@@ -1,10 +1,10 @@
 # F06 · Workflow initialization
 
-**Proposed for design approval.** A researcher can initialize the approved seven-phase workflow from an existing or newly created project's dashboard. Initialization saves which workflow definition the project uses. A **workflow definition** is the ordered set of phase names and identifiers that later features use to track work and approvals.
+**Design approved.** On 2026-12-22 Sineth approved the F06 scope and dashboard design for implementation in the project conversation. A researcher can initialize the approved seven-phase workflow from an existing or newly created project's dashboard. Initialization saves which workflow definition the project uses. A **workflow definition** is the ordered set of phase names and identifiers that later features use to track work and approvals.
 
 Page 4 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) supplies the seven phases. Page 21 illustrates source intake and research assessment as steps within phase 2. Page 14 assigns phase records to document targets. F06 stores the project-level definition and its initialization date. F16 supplies the thesis or paper target, which later owns its own phase records. F07 and F08 supply phase transitions and researcher decisions.
 
-## Proposed dashboard interaction
+## Dashboard interaction
 
 ```text
 Orchard / Project home
@@ -35,7 +35,7 @@ Orchard is the fictional study from the design handoff. Both F02 starting points
 
 While a save is pending, announce **Initializing workflow…** and disable the button. After success, move focus to the saved workflow heading. If the connection or storage fails, show that initialization could not be confirmed and offer a retry. The same retry also works when the first request succeeded and its response was lost.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
@@ -54,4 +54,10 @@ Initialization records project setup. Research-file access, phase work, approval
 4. Submit initialization from two tabs and retry after a simulated lost response. Verify the server returns one stable workflow record. Simulate a storage failure and verify the UI can recover without showing a false success.
 5. Use the keyboard at desktop and phone widths. Verify pending and saved states are announced, focus moves to the saved workflow heading, and the phase list remains readable.
 
-The implementation review will record the migration, API and browser checks, plus a live walkthrough using a test workspace.
+## Verification record
+
+The production build, fourteen Python checks and six live Chrome tests passed. The Python suite verified the F05 database upgrade, preservation of settings and projects, session and origin checks, version pinning, and two concurrent requests returning the same saved row. The F06 browser test exercised a local storage failure, a lost response after saving, retry from the dashboard, reload and restart, and independence between two projects. At phone width the list remained readable without horizontal scrolling.
+
+In a separate Chrome walkthrough I created Orchard through the form, initialized its workflow and refreshed the dashboard. All seven phases and the next setup step were still shown. I created a second study, confirmed it remained uninitialized, then switched back to Orchard and saw its saved workflow. [Initialized dashboard screenshot](initialized-workflow.png).
+
+Local browser verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. Final researcher acceptance is pending.
