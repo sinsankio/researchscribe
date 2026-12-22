@@ -39,3 +39,5 @@ See the [F01 feature record and walkthrough](docs/development/features/F01/READM
 From a project dashboard, select **Initialize workflow** to save the seven-phase plan for that project. The dashboard shows its saved phase order and the next setup step. See the [F06 workflow walkthrough](docs/development/features/F06/README.md).
 
 Select **Phases** in project navigation or **View phases** on the initialized workflow to see the sequence, prerequisites, and what each phase covers. See the [F07 phase walkthrough](docs/development/features/F07/README.md).
+
+Open **Approvals** in a project to view submitted reviews and their decisions. Projects without submitted candidates show an empty inbox. See the [F08 sample workspace and walkthrough](docs/development/features/F08/README.md).

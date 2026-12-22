@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-type ProjectNavigation = { name: string; home: string; section: 'home' | 'settings' | 'phases' | 'unavailable' }
-const sectionLabels = { home: 'Project home', settings: 'Settings', phases: 'Phases', unavailable: 'Section unavailable' }
+type ProjectNavigation = { name: string; home: string; section: 'home' | 'settings' | 'phases' | 'approvals' | 'unavailable' }
+const sectionLabels = { home: 'Project home', settings: 'Settings', phases: 'Phases', approvals: 'Approvals', unavailable: 'Section unavailable' }
 
 export function Workspace({ children, storage, project, openPicker, settings }: {
   children: ReactNode
@@ -38,6 +38,8 @@ export function Workspace({ children, storage, project, openPicker, settings }: 
         onClick={() => { if (compact) menu.current?.close() }}>Project home</a>
       <a href={project.home + '/phases'} aria-current={project.section === 'phases' ? 'page' : undefined}
         onClick={() => { if (compact) menu.current?.close() }}>Phases</a>
+      <a href={project.home + '/approvals'} aria-current={project.section === 'approvals' ? 'page' : undefined}
+        onClick={() => { if (compact) menu.current?.close() }}>Approvals</a>
       <a href={project.home + '/settings'} aria-current={project.section === 'settings' ? 'page' : undefined}
         onClick={() => { if (compact) menu.current?.close() }}>Settings</a>
       <button className="secondary" onClick={event => {

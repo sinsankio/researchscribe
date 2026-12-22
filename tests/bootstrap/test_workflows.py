@@ -42,6 +42,9 @@ class WorkflowTests(unittest.TestCase):
         saved = save_settings(self.data, "dark", False, get_settings(self.data).etag)
         database = self.data / "workspace.sqlite3"
         with closing(sqlite3.connect(database)) as db, db:
+            db.execute("DROP TABLE review_decisions")
+            db.execute("DROP TABLE review_candidates")
+            db.execute("DROP TABLE reviews")
             db.execute("DROP TABLE project_workflows")
             db.execute("PRAGMA user_version = 2")
 

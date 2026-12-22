@@ -109,3 +109,8 @@ button:disabled { opacity: .65; cursor: wait; }
   .phase-columns { display: none; }
   .phase-mobile-label { display: inline; }
 }
+
+.approval-list { list-style: none; padding: 0; }
+.approval-list li + li { margin-top: 8px; }
+.review-preview { white-space: pre-wrap; }
+#review-feedback { display: block; width: 100%; min-height: 112px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 6px; font: inherit; }

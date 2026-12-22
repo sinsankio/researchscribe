@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.projects import project_routes
+from app.api.reviews import review_routes
 from app.api.settings import settings_routes
 from app.api.workflows import workflow_routes
 from app.domain.storage import workspace_database
@@ -65,6 +66,7 @@ def create_app(port: int, assets: Path, directory: Path, launch_token: str):
     api.include_router(project_routes(directory, require_session))
     api.include_router(settings_routes(directory, require_session))
     api.include_router(workflow_routes(directory, require_session))
+    api.include_router(review_routes(directory, require_session))
     api.mount("/", StaticFiles(directory=assets, html=True))
     return api
 

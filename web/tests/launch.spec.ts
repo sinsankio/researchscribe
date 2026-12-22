@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdtemp, writeFile, unlink, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -547,6 +547,83 @@ test('phases show the saved order, prerequisite details and recovery routes', as
     await page.getByRole('button', { name: 'Retry loading phases' }).click()
     await expect(page.getByText("Initialize this project's workflow to view its phases.")).toBeVisible()
     await expect(page.getByRole('group', { name: 'Current location' })).toHaveText('New study / Phases')
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})
+
+test('approvals record the reviewed revision and recover stale tabs and lost responses', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-approvals-test-'))
+  const sampleRoute = execFileSync('./.venv/bin/python',
+    ['tests/bootstrap/seed_review_workspace.py', storage],
+    { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' }).trim()
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(link)
+    await page.goto(origin + sampleRoute)
+    await expect(page.getByRole('heading', { name: 'Requirements brief (sample)' })).toBeFocused()
+    await expect(page.getByText('Thesis · Set requirements · Revision 2')).toBeVisible()
+    await expect(page.getByText(/Scope the thesis to transfer/)).toBeVisible()
+
+    const other = await page.context().newPage()
+    await other.goto(origin + sampleRoute)
+    await other.getByRole('button', { name: 'Request changes' }).click()
+    const competingFeedback = other.getByLabel('Feedback')
+    await competingFeedback.fill('Keep these notes available.')
+
+    await page.route('**/v1/reviews/*/decisions', async route => {
+      const committed = await route.fetch()
+      expect(committed.status()).toBe(201)
+      await route.abort()
+    }, { times: 1 })
+    const approve = page.getByRole('button', { name: 'Approve revision 2' })
+    await approve.click()
+    await expect(page.getByRole('alert')).toContainText('Could not confirm the decision')
+    await other.getByRole('button', { name: 'Submit change request' }).click()
+    await expect(other.getByRole('alert')).toContainText('The review changed since you opened it')
+    await expect(competingFeedback).toHaveValue('Keep these notes available.')
+    await other.getByRole('button', { name: 'Load current review' }).click()
+    await expect(other.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible()
+    await other.close()
+
+    await approve.click()
+    await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Back to approvals' }).click()
+    await page.getByRole('link', { name: /Paper brief/ }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    const requestChanges = page.getByRole('button', { name: 'Request changes' })
+    await requestChanges.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(requestChanges).toBeFocused()
+    await page.keyboard.press('Enter')
+    const submit = page.getByRole('button', { name: 'Submit change request' })
+    await submit.click()
+    const feedback = page.getByLabel('Feedback')
+    await expect(feedback).toBeFocused()
+    await expect(page.getByRole('alert')).toContainText('Enter feedback')
+    await feedback.fill('State which results belong in the paper.')
+    await submit.click()
+    await expect(page.getByRole('heading', { name: 'Changes requested' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('State which results belong in the paper.')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+    await page.getByRole('button', { name: 'Menu' }).click()
+    const menu = page.getByRole('dialog', { name: 'Workspace menu' })
+    await expect(menu.getByRole('link', { name: 'Approvals' })).toHaveAttribute('aria-current', 'page')
+    await menu.getByRole('button', { name: 'Open saved project' }).click()
+    await page.getByRole('dialog', { name: 'Open saved project' }).getByRole('button', { name: /Empty project/ }).click()
+    await page.getByRole('heading', { name: 'Empty project (sample)' }).waitFor()
+    await page.getByRole('button', { name: 'Menu' }).click()
+    await menu.getByRole('link', { name: 'Approvals' }).click()
+    await expect(page.getByText('No reviews yet.')).toBeVisible()
   } finally {
     await application.stop()
     await rm(storage, { recursive: true, force: true })

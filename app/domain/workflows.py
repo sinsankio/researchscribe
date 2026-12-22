@@ -74,7 +74,7 @@ def _project_workflow(db: sqlite3.Connection, project_id: str):
     return row
 
 
-def _definition(version: int):
+def workflow_definition(version: int):
     phases = DEFINITIONS.get(version)
     if phases is None:
         raise sqlite3.DatabaseError("Unsupported workflow definition")
@@ -87,7 +87,7 @@ def _initialized(project_id: str, version: int, initialized_at: str):
         "state": "initialized",
         "definition_version": version,
         "initialized_at": initialized_at,
-        "phases": [{"key": phase.key, "label": phase.label} for phase in _definition(version)],
+        "phases": [{"key": phase.key, "label": phase.label} for phase in workflow_definition(version)],
     }
 
 
@@ -131,7 +131,7 @@ def get_phases(directory: Path, project_id: str):
 
     phases = []
     predecessor_key = None
-    for phase in _definition(version):
+    for phase in workflow_definition(version):
         phases.append({
             "key": phase.key,
             "label": phase.label,
