@@ -1,8 +1,8 @@
 # F05 · Application settings
 
-**Proposed for design approval.** A researcher can choose how ResearchScribe looks and whether startup opens the browser. Both preferences belong to the local application data directory, so opening another project uses the same settings. Pages 16 and 27 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) supply the local-session and responsive layout baseline. F05 proposes the controls below using that baseline.
+**Design approved.** On 2026-12-22 Sineth approved the F05 scope and settings design for implementation in the project conversation. A researcher can choose how ResearchScribe looks and whether startup opens the browser. Both preferences belong to the local application data directory, so opening another project uses the same settings. Pages 16 and 27 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) supply the local-session and responsive layout baseline.
 
-## Proposed screen
+## Settings screen
 
 ```text
 Settings
@@ -26,7 +26,7 @@ Open **Settings** from the welcome screen or the F04 rail and compact menu. From
 
 Stack fields and actions at phone widths. Write status in text, associate errors with their controls, support keyboard use, and preserve visible focus in both themes.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
@@ -46,4 +46,10 @@ Provider connections, credentials and research data access are managed by their 
 4. Open Settings in two tabs. Save a change in the first, then try saving stale settings in the second. Verify the second tab keeps its draft and provides a way to load the saved values. Also verify a storage failure keeps the draft and permits retry after recovery.
 5. Open Settings from the desktop rail and from **Menu** at phone width. Use the keyboard to change an option, save, and return to Project home. Check focus and status readability in Light and Dark.
 
-The implementation review will record the migration, API, launcher and browser checks, plus the live settings walkthrough.
+## Verification record
+
+The production build, eleven Python checks and five live Chrome tests passed. The Python suite exercised the F04 database upgrade, validation, session and origin checks, conflicting saves and the launcher override. The F05 browser test verified defaults, recovery from a real storage failure, preservation of a stale draft in a second tab, shared project settings, persistence after restart, the System theme, and navigation and keyboard focus at phone width.
+
+In a separate live walkthrough, I saved Dark and turned off browser opening. After restart, the launcher printed a one-time link and the screen retained both preferences. Turning browser opening back on caused the launcher to invoke the configured browser command on the next run. The walkthrough used Chrome and a test browser command to verify that last launch decision. [Light appearance](settings-light.png) · [Dark appearance](settings-dark.png).
+
+Physical mobile devices, additional browsers and screen readers were outside this verification. Final researcher approval is pending.
