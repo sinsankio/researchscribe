@@ -7,7 +7,7 @@ The researcher approved the ResearchScribe proposal and the feature-by-feature d
 | F00 | Infrastructure | [Repository and development infrastructure](features/F00/README.md) | Approved and merged |
 | F01 | Application foundation | [Application bootstrap and launch](features/F01/README.md) | Approved and merged |
 | F02 | Application foundation | [Research project creation](features/F02/README.md) | Approved and merged |
-| F03 | Application foundation | Project dashboard | Locked |
+| F03 | Application foundation | [Project dashboard](features/F03/README.md) | Awaiting design approval |
 | F04 | Application foundation | Workspace navigation | Locked |
 | F05 | Application foundation | Application settings | Locked |
 | F06 | Workflow and approval management | Workflow initialization | Locked |
