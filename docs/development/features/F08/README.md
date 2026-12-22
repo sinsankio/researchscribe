@@ -61,4 +61,4 @@ The production build, nineteen Python checks and eight Chrome tests passed. The 
 
 In a separate Chrome walkthrough I approved the second thesis revision, requested changes on the paper brief, and confirmed that the paper feedback was still visible after reload. [Ready review](review.png) · [Saved change request](changes-requested.png).
 
-The walkthrough used fictional candidates and Chrome with a resized viewport. Physical phones and screen readers were outside this verification. Final researcher acceptance is pending.
+The walkthrough used fictional candidates and Chrome with a resized viewport. Physical phones and screen readers were outside this verification. [PR #9](https://github.com/sinsankio/researchscribe/pull/9) is open for the final researcher walkthrough and approval.
