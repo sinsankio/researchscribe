@@ -9,10 +9,6 @@ type Mode = keyof typeof modes
 type Project = { id: string; name: string; entry_mode: Mode; created_at: string }
 const endpoint = '/v1/projects'
 
-function projectId() {
-  return /^#\/projects\/([^/]+)$/.exec(location.hash)?.[1] ?? ''
-}
-
 function errorMessage(status: number, fallback: string) {
   if (status === 401) return 'Restart ResearchScribe to open a new session.'
   if (status === 503) return 'Local storage is unavailable. Restore access and try again.'
@@ -22,35 +18,101 @@ function errorMessage(status: number, fallback: string) {
   return fallback
 }
 
-export function Projects({ children }: { children: ReactNode }) {
-  const [id, setId] = useState(projectId)
-  const [project, setProject] = useState<Project>()
+type DashboardState =
+  | { kind: 'loading' }
+  | { kind: 'ready'; project: Project }
+  | { kind: 'error'; message: string; retryable: boolean }
+
+function ProjectDashboard({ id, openPicker, focusForm }: {
+  id: string
+  openPicker: () => void
+  focusForm: () => void
+}) {
+  const [state, setState] = useState<DashboardState>({ kind: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const fallback = 'Could not open the project. Check that ResearchScribe is running.'
+    async function load() {
+      try {
+        const response = await fetch(`${endpoint}/${encodeURIComponent(id)}`, { signal: controller.signal })
+        const result: DashboardState = response.ok
+          ? { kind: 'ready', project: await response.json() }
+          : { kind: 'error', message: errorMessage(response.status, fallback),
+            retryable: response.status !== 401 && response.status !== 404 }
+        if (!controller.signal.aborted) setState(result)
+      } catch {
+        if (!controller.signal.aborted) setState({ kind: 'error', message: fallback, retryable: true })
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [id, attempt])
+
+  useEffect(() => {
+    if (state.kind === 'ready') heading.current?.focus()
+  }, [state])
+
+  if (state.kind === 'loading') return <p role="status">Opening project…</p>
+  if (state.kind === 'error') return <div className="project-content">
+    <h1>Project unavailable</h1>
+    <p role="alert">{state.message}</p>
+    <div className="project-actions">
+      <a className="project-back" href="#" onClick={focusForm}>Back to project home</a>
+      {state.retryable && <button onClick={() => {
+        setState({ kind: 'loading' })
+        setAttempt(previous => previous + 1)
+      }}>Retry opening project</button>}
+    </div>
+  </div>
+
+  const { project } = state
+  return <div className="project-content dashboard">
+    <h1 ref={heading} tabIndex={-1}>{project.name}</h1>
+    <section className="project-summary" aria-labelledby="project-details">
+      <h2 id="project-details">Project details</h2>
+      <dl>
+        <dt>Starting point</dt><dd>{modes[project.entry_mode][0]}</dd>
+        <dt>Created</dt><dd><time dateTime={project.created_at}>{new Date(project.created_at).toLocaleDateString()}</time></dd>
+      </dl>
+    </section>
+    <div className="project-actions">
+      <a className="project-back" href="#" onClick={focusForm}>Create another project</a>
+      <button onClick={openPicker}>Open saved project</button>
+    </div>
+  </div>
+}
+
+export function Projects({ id, children }: { id: string; children: ReactNode }) {
   const [projects, setProjects] = useState<Project[]>([])
   const [name, setName] = useState('')
   const [mode, setMode] = useState<Mode>()
   const [validation, setValidation] = useState({ name: '', mode: false })
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const [openError, setOpenError] = useState('')
   const [listError, setListError] = useState('')
+  const [listLoading, setListLoading] = useState(false)
   const [listAttempt, setListAttempt] = useState(0)
-  const [openAttempt, setOpenAttempt] = useState(0)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const picker = useRef<HTMLDialogElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   const firstMode = useRef<HTMLInputElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const focusName = useRef(false)
   const pending = useRef<{ payload: string; key: string }>(null)
 
   useEffect(() => {
-    const onNavigate = () => setId(projectId())
-    window.addEventListener('hashchange', onNavigate)
-    return () => window.removeEventListener('hashchange', onNavigate)
-  }, [])
+    if (!id && focusName.current) {
+      nameField.current?.focus()
+      focusName.current = false
+    }
+  }, [id])
 
   useEffect(() => {
-    if (id) return
+    if (id && !pickerOpen) return
     const controller = new AbortController()
     setListError('')
+    setListLoading(true)
     fetch(endpoint, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) {
@@ -63,38 +125,22 @@ export function Projects({ children }: { children: ReactNode }) {
       .catch(() => {
         if (!controller.signal.aborted) setListError('Could not list saved projects.')
       })
-    return () => controller.abort()
-  }, [id, listAttempt])
-
-  useEffect(() => {
-    if (!id) return
-    const controller = new AbortController()
-    setOpenError('')
-    fetch(`${endpoint}/${encodeURIComponent(id)}`, { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) {
-          if (!controller.signal.aborted) setOpenError(errorMessage(response.status, 'Could not open the project.'))
-          return
-        }
-        const saved: Project = await response.json()
-        if (!controller.signal.aborted) setProject(saved)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setOpenError('Could not open the project.')
+      .finally(() => {
+        if (!controller.signal.aborted) setListLoading(false)
       })
     return () => controller.abort()
-  }, [id, openAttempt])
-
-  useEffect(() => {
-    if (id && project?.id === id) heading.current?.focus()
-  }, [id, project])
+  }, [id, listAttempt, pickerOpen])
 
   function open(saved: Project) {
     picker.current?.close()
-    setOpenError('')
-    setProject(saved)
     location.hash = `/projects/${saved.id}`
-    setId(saved.id)
+  }
+
+  function openPicker() {
+    setListError('')
+    setListLoading(true)
+    setPickerOpen(true)
+    picker.current?.showModal()
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -138,19 +184,10 @@ export function Projects({ children }: { children: ReactNode }) {
     }
   }
 
-  if (id) {
-    const current = project?.id === id ? project : undefined
-    return <div className="project-content">
-      {openError ? <><p role="alert">{openError}</p><button onClick={() => setOpenAttempt(openAttempt + 1)}>Retry opening project</button></> :
-        current ? <><h1 ref={heading} tabIndex={-1}>{current.name}</h1>
-          <dl><dt>Starting point</dt><dd>{modes[current.entry_mode][0]}</dd>
-            <dt>Research folder</dt><dd>No folder selected</dd></dl></> :
-          <p role="status">Opening project…</p>}
-      <a className="project-back" href="#">Back to project home</a>
-    </div>
-  }
-
+  const listProblem = listError && <p role="alert">{listError} <button className="secondary" type="button"
+    onClick={() => setListAttempt(listAttempt + 1)}>Retry listing projects</button></p>
   return <>
+    {id ? <ProjectDashboard key={id} id={id} openPicker={openPicker} focusForm={() => { focusName.current = true }} /> : <>
     {children}
     <form className="project-content" noValidate onSubmit={save}>
       <label className="project-label" htmlFor="project-name">Project name</label>
@@ -175,19 +212,22 @@ export function Projects({ children }: { children: ReactNode }) {
       {validation.mode && <p id="project-mode-error" className="project-error" role="alert">Choose a starting point.</p>}
       <div className="project-actions">
         {projects.length > 0 && <button className="secondary" type="button" disabled={saving}
-          onClick={() => picker.current?.showModal()}>Open saved project</button>}
+          onClick={openPicker}>Open saved project</button>}
         <button type="submit" disabled={saving}>{saving ? 'Creating project…' : 'Create project'}</button>
       </div>
       <div aria-live="polite">{saving ? 'Creating project…' : saveError}</div>
-      {listError && <p role="alert">{listError} <button className="secondary" type="button"
-        onClick={() => setListAttempt(listAttempt + 1)}>Retry listing projects</button></p>}
+      {!pickerOpen && listProblem}
     </form>
-    <dialog ref={picker} aria-labelledby="saved-title">
+    </>}
+    <dialog ref={picker} aria-labelledby="saved-title" onClose={() => setPickerOpen(false)}>
       <h2 id="saved-title">Open saved project</h2>
-      <ul className="project-list">{projects.map(saved => <li key={saved.id}>
-        <button className="secondary" onClick={() => open(saved)}>{saved.name}
-          <small>{new Date(saved.created_at).toLocaleDateString()}</small></button>
-      </li>)}</ul>
+      {listLoading ? <p role="status">Loading saved projects…</p> : listProblem || <ul className="project-list">{projects.map(saved => <li key={saved.id}>
+        <button className="secondary" aria-current={saved.id === id ? 'true' : undefined} onClick={() => open(saved)}>
+          {saved.name}{saved.id === id && <span className="current-project">Current project</span>}
+          <small>{modes[saved.entry_mode][0]}</small>
+          <small><time dateTime={saved.created_at}>{new Date(saved.created_at).toLocaleString()}</time></small>
+        </button>
+      </li>)}</ul>}
       <button onClick={() => picker.current?.close()}>Close</button>
     </dialog>
   </>
