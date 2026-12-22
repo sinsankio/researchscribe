@@ -58,4 +58,10 @@ The production build, three repository checks, five Python integration checks an
 
 In a separate Chrome walkthrough, the desktop form showed both starting points and **No folder selected**. Creating the sample study Orchard opened a project home with the saved name, starting point, and folder status. Returning home and opening the picker loaded Orchard again. [Desktop screenshot](create-project.png).
 
-Local browser verification used Chrome and the printed launch link. A full screen-reader audit and other browsers were outside this verification. The Python test client emitted the existing dependency deprecation warning. [PR #3](https://github.com/sinsankio/researchscribe/pull/3) is open for the final researcher walkthrough and approval.
+Local browser verification used Chrome and the printed launch link. A full screen-reader audit and other browsers were outside this verification. The Python test client emitted the existing dependency deprecation warning.
+
+## Acceptance and merge checkpoint
+
+Sineth confirmed final approval after testing the implemented UI and reported that [PR #3](https://github.com/sinsankio/researchscribe/pull/3) had merged. GitHub confirmed the two-parent merge commit `4c120035b8d82c72e99ad3d784aff3fec795ffc8` on 2026-12-21. All four GitHub checks passed.
+
+Local main was fast-forwarded to the same commit. The production build, three foundation tests, five integration tests, and both live Chrome tests passed on the merged checkout.

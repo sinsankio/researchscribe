@@ -30,4 +30,6 @@ Application storage defaults to `~/.local/share/researchscribe`. Set `RESEARCHSC
 
 Name a study and choose **Connect an ongoing project** or **Begin with a question**, then select **Create project**. **Open saved project** lets you reopen a local project after restarting. Projects begin with **No folder selected**. See the [F02 walkthrough](docs/development/features/F02/README.md) for test steps.
 
+The project dashboard shows the saved starting point, creation date and research access. Select **Open saved project** on the dashboard to switch studies, or **Create another project** to return to the welcome form. See the [F03 walkthrough](docs/development/features/F03/README.md).
+
 See the [F01 feature record and walkthrough](docs/development/features/F01/README.md) for review steps. Run the foundation checks with `python3 -m unittest discover -s tests/repository -v` and the launch checks with `uv run python -m unittest discover -s tests/bootstrap -v`. For browser checks, build the UI, run `npm --prefix web exec -- playwright install chromium`, then `npm --prefix web exec -- playwright test web/tests/launch.spec.ts`.
