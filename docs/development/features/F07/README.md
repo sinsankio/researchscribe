@@ -51,4 +51,4 @@ The production build and sixteen Python checks passed. Contract tests verified s
 
 In a separate Chrome walkthrough I created Orchard, opened Phases before initialization, returned to the dashboard to initialize, and then inspected **Select sources**. The desktop overview showed the saved sequence and prerequisites. The phone-width detail showed source scope and assessment together. [Desktop overview](phases.png) · [Compact phase detail](phase-detail.png).
 
-The live walkthrough used Chrome with a resized viewport. A physical phone, a screen reader, and real target decisions were outside this verification. Final researcher acceptance is pending.
+The live walkthrough used Chrome with a resized viewport. A physical phone, a screen reader, and real target decisions were outside this verification. [PR #8](https://github.com/sinsankio/researchscribe/pull/8) is open for the final researcher walkthrough and approval.
