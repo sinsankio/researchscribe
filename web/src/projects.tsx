@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { projectHome, readWorkspaceRoute } from './routes'
+import { Workspace } from './workspace'
 
 const modes = {
   ongoing: ['Connect an ongoing project', 'I have notes, results, or a draft.'],
@@ -19,72 +21,16 @@ function errorMessage(status: number, fallback: string) {
 }
 
 type DashboardState =
-  | { kind: 'loading' }
   | { kind: 'ready'; project: Project }
   | { kind: 'error'; message: string; retryable: boolean }
 
-function ProjectDashboard({ id, openPicker, focusForm }: {
-  id: string
-  openPicker: () => void
-  focusForm: () => void
-}) {
-  const [state, setState] = useState<DashboardState>({ kind: 'loading' })
+export function Projects({ children }: { children: ReactNode }) {
+  const [route, setRoute] = useState(readWorkspaceRoute)
+  const id = route.kind === 'project' ? route.id : ''
+  const [loaded, setLoaded] = useState<{ id: string; state: DashboardState }>()
   const [attempt, setAttempt] = useState(0)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    const fallback = 'Could not open the project. Check that ResearchScribe is running.'
-    async function load() {
-      try {
-        const response = await fetch(`${endpoint}/${encodeURIComponent(id)}`, { signal: controller.signal })
-        const result: DashboardState = response.ok
-          ? { kind: 'ready', project: await response.json() }
-          : { kind: 'error', message: errorMessage(response.status, fallback),
-            retryable: response.status !== 401 && response.status !== 404 }
-        if (!controller.signal.aborted) setState(result)
-      } catch {
-        if (!controller.signal.aborted) setState({ kind: 'error', message: fallback, retryable: true })
-      }
-    }
-    void load()
-    return () => controller.abort()
-  }, [id, attempt])
-
-  useEffect(() => {
-    if (state.kind === 'ready') heading.current?.focus()
-  }, [state])
-
-  if (state.kind === 'loading') return <p role="status">Opening project…</p>
-  if (state.kind === 'error') return <div className="project-content">
-    <h1>Project unavailable</h1>
-    <p role="alert">{state.message}</p>
-    <div className="project-actions">
-      <a className="project-back" href="#" onClick={focusForm}>Back to project home</a>
-      {state.retryable && <button onClick={() => {
-        setState({ kind: 'loading' })
-        setAttempt(previous => previous + 1)
-      }}>Retry opening project</button>}
-    </div>
-  </div>
-
-  const { project } = state
-  return <div className="project-content dashboard">
-    <h1 ref={heading} tabIndex={-1}>{project.name}</h1>
-    <section className="project-summary" aria-labelledby="project-details">
-      <h2 id="project-details">Project details</h2>
-      <dl>
-        <dt>Starting point</dt><dd>{modes[project.entry_mode][0]}</dd>
-        <dt>Created</dt><dd><time dateTime={project.created_at}>{new Date(project.created_at).toLocaleDateString()}</time></dd>
-      </dl>
-    </section>
-    <div className="project-actions">
-      <a className="project-back" href="#" onClick={focusForm}>Create another project</a>
-      <button onClick={openPicker}>Open saved project</button>
-    </div>
-  </div>
-}
-
-export function Projects({ id, children }: { id: string; children: ReactNode }) {
+  const active = loaded?.id === id ? loaded.state : undefined
+  const current = active?.kind === 'ready' ? active.project : undefined
   const [projects, setProjects] = useState<Project[]>([])
   const [name, setName] = useState('')
   const [mode, setMode] = useState<Mode>()
@@ -96,20 +42,56 @@ export function Projects({ id, children }: { id: string; children: ReactNode }) 
   const [listAttempt, setListAttempt] = useState(0)
   const [pickerOpen, setPickerOpen] = useState(false)
   const picker = useRef<HTMLDialogElement>(null)
+  const pickerReturn = useRef<HTMLElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   const firstMode = useRef<HTMLInputElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const focusName = useRef(false)
   const pending = useRef<{ payload: string; key: string }>(null)
 
   useEffect(() => {
-    if (!id && focusName.current) {
-      nameField.current?.focus()
-      focusName.current = false
+    const navigate = () => {
+      picker.current?.close()
+      setRoute(readWorkspaceRoute())
     }
-  }, [id])
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
 
   useEffect(() => {
-    if (id && !pickerOpen) return
+    if (!id) {
+      setLoaded(undefined)
+      return
+    }
+    const controller = new AbortController()
+    const fallback = 'Could not open the project. Check that ResearchScribe is running.'
+    async function load() {
+      try {
+        const response = await fetch(`${endpoint}/${encodeURIComponent(id)}`, { signal: controller.signal })
+        const state: DashboardState = response.ok
+          ? { kind: 'ready', project: await response.json() }
+          : { kind: 'error', message: errorMessage(response.status, fallback),
+            retryable: response.status !== 401 && response.status !== 404 }
+        if (!controller.signal.aborted) setLoaded({ id, state })
+      } catch {
+        if (!controller.signal.aborted) setLoaded({ id, state: { kind: 'error', message: fallback, retryable: true } })
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [id, attempt])
+
+  useEffect(() => {
+    if (route.kind === 'welcome' && focusName.current) {
+      nameField.current?.focus()
+      focusName.current = false
+    } else if (route.kind !== 'welcome') {
+      heading.current?.focus()
+    }
+  }, [route, active])
+
+  useEffect(() => {
+    if (route.kind !== 'welcome' && !pickerOpen) return
     const controller = new AbortController()
     setListError('')
     setListLoading(true)
@@ -129,14 +111,17 @@ export function Projects({ id, children }: { id: string; children: ReactNode }) 
         if (!controller.signal.aborted) setListLoading(false)
       })
     return () => controller.abort()
-  }, [id, listAttempt, pickerOpen])
+  }, [route.kind, listAttempt, pickerOpen])
 
   function open(saved: Project) {
+    const target = projectHome(saved.id)
+    if (location.hash !== target) pickerReturn.current = null
     picker.current?.close()
-    location.hash = `/projects/${saved.id}`
+    location.hash = target
   }
 
-  function openPicker() {
+  function openPicker(trigger: HTMLElement) {
+    pickerReturn.current = trigger
     setListError('')
     setListLoading(true)
     setPickerOpen(true)
@@ -186,8 +171,47 @@ export function Projects({ id, children }: { id: string; children: ReactNode }) 
 
   const listProblem = listError && <p role="alert">{listError} <button className="secondary" type="button"
     onClick={() => setListAttempt(listAttempt + 1)}>Retry listing projects</button></p>
-  return <>
-    {id ? <ProjectDashboard key={id} id={id} openPicker={openPicker} focusForm={() => { focusName.current = true }} /> : <>
+  const focusForm = () => { focusName.current = true }
+
+  function renderProject() {
+    if (active?.kind === 'error' || route.kind === 'unavailable') {
+      return <div className="project-content">
+        <h1 ref={heading} tabIndex={-1}>{id ? 'Project unavailable' : 'Page unavailable'}</h1>
+        <p role="alert">{active?.kind === 'error' ? active.message : 'This workspace link could not be opened.'}</p>
+        <div className="project-actions">
+          <a className="project-back" href="#/" onClick={focusForm}>Back to welcome</a>
+          {active?.kind === 'error' && active.retryable && <button onClick={() => {
+            setLoaded(undefined)
+            setAttempt(previous => previous + 1)
+          }}>Retry opening project</button>}
+        </div>
+      </div>
+    }
+    if (!current || route.kind !== 'project') return <p role="status">Opening project…</p>
+    if (!route.atHome) return <div className="project-content">
+      <h1 ref={heading} tabIndex={-1}>Section unavailable</h1>
+      <p>This section is unavailable for {current.name}.</p>
+      <a className="project-back" href={route.home}>Back to project home</a>
+    </div>
+    return <div className="project-content dashboard">
+      <h1 ref={heading} tabIndex={-1}>{current.name}</h1>
+      <section className="project-summary" aria-labelledby="project-details">
+        <h2 id="project-details">Project details</h2>
+        <dl>
+          <dt>Starting point</dt><dd>{modes[current.entry_mode][0]}</dd>
+          <dt>Created</dt><dd><time dateTime={current.created_at}>{new Date(current.created_at).toLocaleDateString()}</time></dd>
+        </dl>
+      </section>
+      <div className="project-actions">
+        <a className="project-back" href="#/" onClick={focusForm}>Create another project</a>
+      </div>
+    </div>
+  }
+
+  const navigation = current && route.kind === 'project'
+    ? { name: current.name, home: route.home, current: route.atHome } : undefined
+  return <Workspace storage="Ready" project={navigation} openPicker={openPicker}>
+    {route.kind !== 'welcome' ? renderProject() : <>
     {children}
     <form className="project-content" noValidate onSubmit={save}>
       <label className="project-label" htmlFor="project-name">Project name</label>
@@ -212,14 +236,19 @@ export function Projects({ id, children }: { id: string; children: ReactNode }) 
       {validation.mode && <p id="project-mode-error" className="project-error" role="alert">Choose a starting point.</p>}
       <div className="project-actions">
         {projects.length > 0 && <button className="secondary" type="button" disabled={saving}
-          onClick={openPicker}>Open saved project</button>}
+          onClick={event => openPicker(event.currentTarget)}>Open saved project</button>}
         <button type="submit" disabled={saving}>{saving ? 'Creating project…' : 'Create project'}</button>
       </div>
       <div aria-live="polite">{saving ? 'Creating project…' : saveError}</div>
       {!pickerOpen && listProblem}
     </form>
     </>}
-    <dialog ref={picker} aria-labelledby="saved-title" onClose={() => setPickerOpen(false)}>
+    <dialog ref={picker} aria-labelledby="saved-title" onClose={() => {
+      if (picker.current?.open) return
+      setPickerOpen(false)
+      pickerReturn.current?.focus()
+      pickerReturn.current = null
+    }}>
       <h2 id="saved-title">Open saved project</h2>
       {listLoading ? <p role="status">Loading saved projects…</p> : listProblem || <ul className="project-list">{projects.map(saved => <li key={saved.id}>
         <button className="secondary" aria-current={saved.id === id ? 'true' : undefined} onClick={() => open(saved)}>
@@ -230,5 +259,5 @@ export function Projects({ id, children }: { id: string; children: ReactNode }) 
       </li>)}</ul>}
       <button onClick={() => picker.current?.close()}>Close</button>
     </dialog>
-  </>
+  </Workspace>
 }
