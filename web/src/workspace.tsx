@@ -1,0 +1,70 @@
+import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
+
+type ProjectNavigation = { name: string; home: string; current: boolean }
+
+export function Workspace({ children, storage, project, openPicker }: {
+  children: ReactNode
+  storage: 'Ready' | 'Unavailable' | 'Unconfirmed'
+  project?: ProjectNavigation
+  openPicker?: (trigger: HTMLElement) => void
+}) {
+  const access = useRef<HTMLDialogElement>(null)
+  const menu = useRef<HTMLDialogElement>(null)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const detailsLabel = project ? 'Research access' : 'Workspace details'
+  const folderStatus = 'No folder selected'
+  const activeHome = project?.home
+
+  useEffect(() => {
+    menu.current?.close()
+    access.current?.close()
+  }, [activeHome])
+
+  const details = <><h2>{detailsLabel}</h2>
+    <dl>
+      {!project && <><dt>Local storage</dt><dd>{storage}</dd></>}
+      <dt>Research folder</dt><dd>{folderStatus}</dd>
+      {project && <><dt>Project execution</dt><dd>Disabled</dd></>}
+    </dl>
+  </>
+
+  function projectLinks(compact: boolean) {
+    if (!project || !openPicker) return null
+    return <nav className="workspace-nav" aria-label="Workspace navigation">
+      <a href={project.home} aria-current={project.current ? 'page' : undefined}
+        onClick={() => { if (compact) menu.current?.close() }}>Project home</a>
+      <button className="secondary" onClick={event => {
+        const trigger = compact ? menuTrigger.current : event.currentTarget
+        if (compact) menu.current?.close()
+        if (trigger) openPicker(trigger)
+      }}>Open saved project</button>
+    </nav>
+  }
+
+  return <div className="shell">
+    <header>
+      <a className="brand" href="#/" aria-label="ResearchScribe home"><b>RS</b><strong>ResearchScribe</strong></a>
+      <div className="breadcrumb" role="group" aria-label="Current location">
+        {project
+          ? <><span>{project.name}</span><span aria-hidden="true"> / </span><span>{project.current ? 'Project home' : 'Section unavailable'}</span></>
+          : 'ResearchScribe workspace'}
+      </div>
+      <small>{folderStatus}</small>
+      {project && <button className="workspace-menu-toggle secondary" ref={menuTrigger} aria-haspopup="dialog"
+        onClick={() => menu.current?.showModal()}>Menu</button>}
+    </header>
+    <aside>{project ? projectLinks(false) : <small>Project execution<br/>Disabled</small>}</aside>
+    <main>
+      {children}
+      <button className="details" onClick={() => access.current?.showModal()}>{detailsLabel}</button>
+    </main>
+    <section className="inspector">{details}</section>
+    <dialog ref={access} aria-label={detailsLabel}>{details}<button onClick={() => access.current?.close()}>Close</button></dialog>
+    {project && <dialog ref={menu} className="workspace-menu" aria-labelledby="workspace-menu-title">
+      <h2 id="workspace-menu-title">Workspace menu</h2>
+      {projectLinks(true)}
+      <button onClick={() => menu.current?.close()}>Close</button>
+    </dialog>}
+  </div>
+}

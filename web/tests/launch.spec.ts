@@ -205,8 +205,90 @@ test('dashboard switches saved projects, follows history and recovers failed rea
     await expect(page.getByRole('button', { name: 'Retry opening project' })).toHaveCount(0)
     await page.goto(origin + '/#/projects/missing')
     await expect(page.getByRole('alert')).toContainText('This project could not be found.')
-    await page.getByRole('link', { name: 'Back to project home' }).click()
+    await page.getByRole('link', { name: 'Back to welcome' }).click()
     await expect(page.getByLabel('Project name')).toBeFocused()
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})
+
+test('workspace navigation preserves context and restores focus at compact widths', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-navigation-test-'))
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    const longName = 'Field study ' + 'LongName'.repeat(12)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(link)
+    const [orchard, field] = await Promise.all(['Orchard', longName].map(async name => {
+      const response = await page.request.post(origin + '/v1/projects', {
+        data: { name, entry_mode: 'ongoing' },
+        headers: { Origin: origin, 'Idempotency-Key': name },
+      })
+      expect(response.status()).toBe(201)
+      return response.json()
+    }))
+    const orchardUrl = origin + '/#/projects/' + orchard.id
+    const fieldUrl = origin + '/#/projects/' + field.id
+    await page.goto(orchardUrl)
+    const location = page.getByRole('group', { name: 'Current location' })
+    const rail = page.getByRole('navigation', { name: 'Workspace navigation' })
+    await expect(location).toHaveText('Orchard / Project home')
+    await expect(rail.getByRole('link', { name: 'Project home' })).toHaveAttribute('aria-current', 'page')
+    await rail.getByRole('button', { name: 'Open saved project' }).click()
+    const picker = page.getByRole('dialog', { name: 'Open saved project' })
+    await picker.getByRole('button', { name: new RegExp(longName) }).click()
+    await expect(page).toHaveURL(fieldUrl)
+    await expect(location).toContainText(longName)
+    await expect(page.getByRole('heading', { name: longName })).toBeFocused()
+
+    await page.goBack()
+    await expect(location).toHaveText('Orchard / Project home')
+    await page.goForward()
+    await page.reload()
+    await expect(location).toContainText(longName)
+    await expect(rail.getByRole('link', { name: 'Project home' })).toHaveAttribute('aria-current', 'page')
+
+    for (const width of [1000, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      const menuTrigger = page.getByRole('button', { name: 'Menu' })
+      const menu = page.getByRole('dialog', { name: 'Workspace menu' })
+      await menuTrigger.focus()
+      await page.keyboard.press('Enter')
+      await expect(menu.getByRole('link', { name: 'Project home' })).toHaveAttribute('aria-current', 'page')
+      await page.keyboard.press('Escape')
+      await expect(menuTrigger).toBeFocused()
+      await page.keyboard.press('Enter')
+      await menu.getByRole('button', { name: 'Open saved project' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(menu).toBeHidden()
+      await expect(picker).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(menuTrigger).toBeFocused()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }
+
+    await page.goto(fieldUrl + '/requirements')
+    await expect(location).toContainText('Section unavailable')
+    await expect(location).toContainText(longName)
+    await page.getByRole('link', { name: 'Back to project home' }).click()
+    await expect(page).toHaveURL(fieldUrl)
+    await expect(page.getByRole('heading', { name: longName })).toBeFocused()
+
+    await page.getByRole('link', { name: 'ResearchScribe home' }).click()
+    const name = page.getByLabel('Project name')
+    await name.fill('Unsaved field notes')
+    const question = page.getByRole('radio', { name: /Begin with a question/ })
+    await question.check()
+    const welcomePicker = page.getByRole('button', { name: 'Open saved project' })
+    await welcomePicker.click()
+    await expect(picker).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(welcomePicker).toBeFocused()
+    await expect(name).toHaveValue('Unsaved field notes')
+    await expect(question).toBeChecked()
   } finally {
     await application.stop()
     await rm(storage, { recursive: true, force: true })

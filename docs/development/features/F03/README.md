@@ -53,4 +53,10 @@ The production build, eight Python checks and all three Playwright Chrome journe
 
 In a separate Chrome walkthrough, I created an ongoing study and a new study through the normal form, switched back to the ongoing study in the picker, and checked the creation date and research access panel on the desktop dashboard. [Desktop screenshot](dashboard.png).
 
-Local verification used Chrome. A full screen-reader audit and other browsers were outside this verification. [PR #4](https://github.com/sinsankio/researchscribe/pull/4) is open for the final researcher walkthrough and approval.
+Local verification used Chrome. A full screen-reader audit and other browsers were outside this verification.
+
+## Acceptance and merge checkpoint
+
+Sineth confirmed final acceptance after testing the dashboard, and GitHub confirmed [PR #4](https://github.com/sinsankio/researchscribe/pull/4) merged on 2026-12-22 at `5383f46816a559aeed4e999696a2cd9314b1673c`. All four GitHub checks passed.
+
+Local main was fast-forwarded to the same two-parent merge commit. The production build, three foundation tests, five integration tests, and all three live Chrome tests passed on the merged checkout.
