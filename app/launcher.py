@@ -3,12 +3,21 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import sqlite3
 import sys
 import webbrowser
 
 import uvicorn
 
 from app.api.bootstrap import create_app
+from app.domain.settings import get_settings
+
+
+def should_open_browser(directory: Path):
+    try:
+        return get_settings(directory).open_browser
+    except (OSError, sqlite3.Error):
+        return True
 
 
 def main():
@@ -31,7 +40,7 @@ def main():
         url = f"http://127.0.0.1:{port}/launch?token={token}"
         print(f"Local workspace: http://127.0.0.1:{port}", flush=True)
         try:
-            opened = not options.no_browser and webbrowser.open(url)
+            opened = not options.no_browser and should_open_browser(storage) and webbrowser.open(url)
         except (OSError, webbrowser.Error):
             opened = False
         if not opened:

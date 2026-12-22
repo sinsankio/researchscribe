@@ -56,4 +56,10 @@ The production build, eight Python checks and four Chrome tests passed. The F04 
 
 In a separate walkthrough of the running application, I created two sample projects, switched from the desktop rail, then opened the compact menu and switched again. The breadcrumb and dashboard showed the selected study. [Desktop rail](desktop.png) · [Compact menu](compact-menu.png).
 
-Local verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. [PR #5](https://github.com/sinsankio/researchscribe/pull/5) is open for the final researcher walkthrough and approval.
+Local verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification.
+
+## Acceptance and merge checkpoint
+
+Sineth confirmed final approval in the project conversation. GitHub confirmed [PR #5](https://github.com/sinsankio/researchscribe/pull/5) merged on 2026-12-22 at `a2f81848316cb5abc6ef534b8518b6ac6d146e5e`. All four GitHub checks passed.
+
+Local main was fast-forwarded to the same two-parent merge commit. The production build, three foundation tests, five integration tests, and four live Chrome tests passed on the merged checkout.

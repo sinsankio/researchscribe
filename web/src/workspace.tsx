@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-type ProjectNavigation = { name: string; home: string; current: boolean }
+type ProjectNavigation = { name: string; home: string; section: 'home' | 'settings' | 'unavailable' }
+const sectionLabels = { home: 'Project home', settings: 'Settings', unavailable: 'Section unavailable' }
 
-export function Workspace({ children, storage, project, openPicker }: {
+export function Workspace({ children, storage, project, openPicker, settings }: {
   children: ReactNode
   storage: 'Ready' | 'Unavailable' | 'Unconfirmed'
   project?: ProjectNavigation
   openPicker?: (trigger: HTMLElement) => void
+  settings?: 'available' | 'current'
 }) {
   const access = useRef<HTMLDialogElement>(null)
   const menu = useRef<HTMLDialogElement>(null)
@@ -32,8 +34,10 @@ export function Workspace({ children, storage, project, openPicker }: {
   function projectLinks(compact: boolean) {
     if (!project || !openPicker) return null
     return <nav className="workspace-nav" aria-label="Workspace navigation">
-      <a href={project.home} aria-current={project.current ? 'page' : undefined}
+      <a href={project.home} aria-current={project.section === 'home' ? 'page' : undefined}
         onClick={() => { if (compact) menu.current?.close() }}>Project home</a>
+      <a href={project.home + '/settings'} aria-current={project.section === 'settings' ? 'page' : undefined}
+        onClick={() => { if (compact) menu.current?.close() }}>Settings</a>
       <button className="secondary" onClick={event => {
         const trigger = compact ? menuTrigger.current : event.currentTarget
         if (compact) menu.current?.close()
@@ -47,10 +51,12 @@ export function Workspace({ children, storage, project, openPicker }: {
       <a className="brand" href="#/" aria-label="ResearchScribe home"><b>RS</b><strong>ResearchScribe</strong></a>
       <div className="breadcrumb" role="group" aria-label="Current location">
         {project
-          ? <><span>{project.name}</span><span aria-hidden="true"> / </span><span>{project.current ? 'Project home' : 'Section unavailable'}</span></>
+          ? <><span>{project.name}</span><span aria-hidden="true"> / </span><span>{sectionLabels[project.section]}</span></>
           : 'ResearchScribe workspace'}
       </div>
       <small>{folderStatus}</small>
+      {!project && settings && <a href="#/settings" className="workspace-settings"
+        aria-current={settings === 'current' ? 'page' : undefined}>Settings</a>}
       {project && <button className="workspace-menu-toggle secondary" ref={menuTrigger} aria-haspopup="dialog"
         onClick={() => menu.current?.showModal()}>Menu</button>}
     </header>

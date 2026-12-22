@@ -32,4 +32,6 @@ Name a study and choose **Connect an ongoing project** or **Begin with a questio
 
 The project dashboard shows the saved starting point, creation date and research access. To switch studies, select **Open saved project** in the workspace rail, or under **Menu** on smaller screens. **Create another project** returns to the welcome form. See the [F03 dashboard walkthrough](docs/development/features/F03/README.md) and [F04 navigation walkthrough](docs/development/features/F04/README.md).
 
+Open **Settings** from the welcome screen or workspace menu to choose an appearance and control whether launch opens the browser. Save changes to apply appearance immediately and startup behavior on the next launch. See the [F05 settings walkthrough](docs/development/features/F05/README.md).
+
 See the [F01 feature record and walkthrough](docs/development/features/F01/README.md) for review steps. Run the foundation checks with `python3 -m unittest discover -s tests/repository -v` and the launch checks with `uv run python -m unittest discover -s tests/bootstrap -v`. For browser checks, build the UI, run `npm --prefix web exec -- playwright install chromium`, then `npm --prefix web exec -- playwright test web/tests/launch.spec.ts`.
