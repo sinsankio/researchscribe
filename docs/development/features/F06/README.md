@@ -60,4 +60,4 @@ The production build, fourteen Python checks and six live Chrome tests passed. T
 
 In a separate Chrome walkthrough I created Orchard through the form, initialized its workflow and refreshed the dashboard. All seven phases and the next setup step were still shown. I created a second study, confirmed it remained uninitialized, then switched back to Orchard and saw its saved workflow. [Initialized dashboard screenshot](initialized-workflow.png).
 
-Local browser verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. Final researcher acceptance is pending.
+Local browser verification used Chrome and viewport resizing. Physical phone and screen-reader testing remain outside this verification. [PR #7](https://github.com/sinsankio/researchscribe/pull/7) is open for the final researcher walkthrough and approval.
