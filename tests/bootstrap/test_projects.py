@@ -8,6 +8,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 from app.api.bootstrap import create_app
+from app.domain.storage import SCHEMA_VERSION
 
 
 class ProjectTests(unittest.TestCase):
@@ -63,7 +64,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(self.client.get("/v1/projects").json(), [saved])
         self.assertEqual(self.client.get(f"/v1/projects/{saved['id']}").json(), saved)
         with closing(sqlite3.connect(database)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (SCHEMA_VERSION,))
             self.assertEqual(db.execute("SELECT value FROM app_metadata WHERE key = 'test'").fetchone(), ("preserved",))
 
     def test_failed_save_can_be_retried(self):

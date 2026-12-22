@@ -52,4 +52,10 @@ The production build, eleven Python checks and five live Chrome tests passed. Th
 
 In a separate live walkthrough, I saved Dark and turned off browser opening. After restart, the launcher printed a one-time link and the screen retained both preferences. Turning browser opening back on caused the launcher to invoke the configured browser command on the next run. The walkthrough used Chrome and a test browser command to verify that last launch decision. [Light appearance](settings-light.png) · [Dark appearance](settings-dark.png).
 
-Physical mobile devices, additional browsers and screen readers were outside this verification. [PR #6](https://github.com/sinsankio/researchscribe/pull/6) is open for the final researcher walkthrough and approval.
+Physical mobile devices, additional browsers and screen readers were outside this verification.
+
+## Acceptance and merge checkpoint
+
+Sineth confirmed final approval after testing the implemented settings. GitHub confirmed [PR #6](https://github.com/sinsankio/researchscribe/pull/6) merged on 2026-12-22 at `28e80e6ae87e2103c7cfdc141209b2df28c39033`. All four GitHub checks passed.
+
+Local main was fast-forwarded to the same two-parent merge commit. The production build, three foundation tests, eight integration tests, and five live Chrome tests passed on the merged checkout.

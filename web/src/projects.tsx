@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { projectHome, readWorkspaceRoute } from './routes'
 import { SettingsPage, useApplicationSettings } from './settings'
+import { WorkflowCard } from './workflow'
 import { Workspace } from './workspace'
 
 const modes = {
@@ -205,6 +206,7 @@ export function Projects({ children }: { children: ReactNode }) {
           <dt>Created</dt><dd><time dateTime={current.created_at}>{new Date(current.created_at).toLocaleDateString()}</time></dd>
         </dl>
       </section>
+      <WorkflowCard key={current.id} projectId={current.id} />
       <div className="project-actions">
         <a className="project-back" href="#/" onClick={focusForm}>Create another project</a>
       </div>

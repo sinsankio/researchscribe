@@ -67,6 +67,9 @@ button:disabled { opacity: .65; cursor: wait; }
 .dashboard .project-summary { margin-top: 32px; padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
 .dashboard .project-summary dl { margin: 0; }
 .dashboard .project-actions { align-items: center; }
+.workflow-card [role="status"] { margin-top: 8px; color: var(--muted); }
+.workflow-phases { padding-inline-start: 28px; margin-block: 16px 0; }
+.workflow-phases li + li { margin-top: 8px; }
 .details { margin-top: 16px; }
 .settings-form fieldset { margin-top: 24px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 .settings-form fieldset legend { padding: 0 8px; }

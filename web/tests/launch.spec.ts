@@ -383,3 +383,93 @@ test('application settings apply across projects and recover stale or failed sav
     await rm(storage, { recursive: true, force: true })
   }
 })
+
+test('initializes only one project and survives a failed save, retry and restart', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-workflow-test-'))
+  let application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(link)
+    const [orchard, newStudy] = await Promise.all(['ongoing', 'question'].map(async entryMode => {
+      const response = await page.request.post(origin + '/v1/projects', {
+        data: { name: entryMode === 'ongoing' ? 'Orchard' : 'New study', entry_mode: entryMode },
+        headers: { Origin: origin, 'Idempotency-Key': entryMode },
+      })
+      expect(response.status()).toBe(201)
+      return response.json()
+    }))
+    const orchardPath = '/#/projects/' + orchard.id
+    const workflowPath = '/v1/projects/' + orchard.id + '/workflow'
+    await page.goto(origin + orchardPath)
+    const card = page.getByRole('region', { name: 'Workflow' })
+    const initialize = card.getByRole('button', { name: 'Initialize workflow' })
+    const retry = card.getByRole('button', { name: 'Retry initialization' })
+    await expect(card.getByRole('status')).toHaveText('Not initialized')
+    const other = await page.context().newPage()
+    await other.goto(origin + orchardPath)
+    await expect(other.getByRole('region', { name: 'Workflow' }).getByRole('status')).toHaveText('Not initialized')
+
+    const backup = storage + '-backup'
+    await rename(storage, backup)
+    await writeFile(storage, 'blocked storage')
+    await initialize.click()
+    await expect(card.getByRole('alert')).toContainText('Restore access to local storage')
+    await unlink(storage)
+    await rename(backup, storage)
+    expect((await (await page.request.get(origin + workflowPath)).json()).state).toBe('not_initialized')
+
+    let releaseResponse: () => void = () => {}
+    const loseResponse = new Promise<void>(resolve => { releaseResponse = resolve })
+    await page.route(url => url.pathname === workflowPath, async route => {
+      expect((await route.fetch()).status()).toBe(201)
+      await loseResponse
+      await route.abort()
+    }, { times: 1 })
+    try {
+      await retry.focus()
+      await page.keyboard.press('Enter')
+      await expect(card.getByRole('status')).toHaveText('Initializing workflow…')
+      await expect(initialize).toBeDisabled()
+      await other.getByRole('button', { name: 'Initialize workflow' }).click()
+      await expect(other.getByRole('region', { name: 'Workflow' }).getByRole('status')).toHaveText('Initialized')
+    } finally {
+      releaseResponse()
+    }
+    await expect(card.getByRole('alert')).toContainText('Could not confirm workflow initialization.')
+    await retry.click()
+    await expect(card.getByRole('status')).toHaveText('Initialized')
+    await expect(card.getByRole('heading', { name: 'Workflow' })).toBeFocused()
+    await expect(card.getByRole('listitem')).toHaveText([
+      'Set requirements', 'Select sources', 'Research', 'Plan the argument',
+      'Draft and revise', 'Verify', 'Release',
+    ])
+    await expect(card.getByText('Choose a document target', { exact: false })).toBeVisible()
+    const saved = await (await page.request.get(origin + workflowPath)).json()
+    await other.close()
+    await page.reload()
+    await expect(card.getByRole('status')).toHaveText('Initialized')
+
+    await application.stop()
+    application = start(storage)
+    const restartLink = await application.link()
+    const restarted = new URL(restartLink).origin
+    await page.goto(restartLink)
+    await page.goto(restarted + orchardPath)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(card.getByRole('status')).toHaveText('Initialized')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    expect(await (await page.request.get(restarted + workflowPath)).json()).toEqual(saved)
+
+    await page.route(url => url.pathname === '/v1/projects/' + newStudy.id + '/workflow',
+      route => route.abort(), { times: 1 })
+    await page.goto(restarted + '/#/projects/' + newStudy.id)
+    await expect(card.getByRole('alert')).toContainText('Could not load the workflow.')
+    await card.getByRole('button', { name: 'Retry loading workflow' }).click()
+    await expect(card.getByRole('status')).toHaveText('Not initialized')
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})
