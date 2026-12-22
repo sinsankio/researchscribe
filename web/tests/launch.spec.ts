@@ -473,3 +473,82 @@ test('initializes only one project and survives a failed save, retry and restart
     await rm(storage, { recursive: true, force: true })
   }
 })
+
+test('phases show the saved order, prerequisite details and recovery routes', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-phases-test-'))
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(link)
+    const [orchard, other] = await Promise.all(['Orchard', 'New study'].map(async name => {
+      const response = await page.request.post(origin + '/v1/projects', {
+        data: { name, entry_mode: 'ongoing' },
+        headers: { Origin: origin, 'Idempotency-Key': name },
+      })
+      expect(response.status()).toBe(201)
+      return response.json()
+    }))
+    const home = origin + '/#/projects/' + orchard.id
+    const phases = home + '/phases'
+    await page.goto(phases)
+    await expect(page.getByText("Initialize this project's workflow to view its phases.")).toBeVisible()
+    await page.getByRole('link', { name: 'Go to project home' }).click()
+    await page.getByRole('button', { name: 'Initialize workflow' }).click()
+    await page.getByRole('link', { name: 'View phases' }).click()
+    await expect(page.getByRole('heading', { name: 'Awaiting document target' })).toBeVisible()
+    const rows = page.locator('.phase-list li')
+    await expect(rows.locator('strong')).toHaveText([
+      'Set requirements', 'Select sources', 'Research', 'Plan the argument', 'Draft and revise', 'Verify', 'Release',
+    ])
+    await expect(rows.locator('a > span')).toHaveText([
+      'Select a document target', 'Requirements approved', 'Sources and assessment approved',
+      'Research package approved', 'Argument plan approved', 'Assembled manuscript approved', 'Verification approved',
+    ], { useInnerText: true })
+    const rail = page.getByRole('navigation', { name: 'Workspace navigation' })
+    await expect(rail.getByRole('link', { name: 'Phases' })).toHaveAttribute('aria-current', 'page')
+
+    const selectSources = page.getByRole('link', { name: /Select sources/ })
+    await selectSources.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(phases + '/sources')
+    await expect(page.getByRole('heading', { name: 'Select sources' })).toBeFocused()
+    await expect(page.getByText('Review and approve the source scope.')).toBeVisible()
+    await expect(page.getByText(/Confirm the research assessment/)).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Select sources' })).toBeFocused()
+    await page.goBack()
+    await expect(rows).toHaveCount(7)
+    await page.goForward()
+    await expect(page.getByRole('heading', { name: 'Select sources' })).toBeVisible()
+
+    await page.goto(phases + '/unknown')
+    await expect(page.getByRole('heading', { name: 'Phase unavailable' })).toBeVisible()
+    await page.getByRole('link', { name: 'Back to phases' }).click()
+    await expect(rows).toHaveCount(7)
+    await page.setViewportSize({ width: 390, height: 844 })
+    const menu = page.getByRole('button', { name: 'Menu' })
+    await menu.focus()
+    await page.keyboard.press('Enter')
+    const drawer = page.getByRole('dialog', { name: 'Workspace menu' })
+    await expect(drawer.getByRole('link', { name: 'Phases' })).toHaveAttribute('aria-current', 'page')
+    await drawer.getByRole('link', { name: 'Phases' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(drawer).toBeHidden()
+    await expect(rows).toHaveCount(7)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+    const otherUrl = origin + '/#/projects/' + other.id + '/phases'
+    await page.route(url => url.pathname === '/v1/projects/' + other.id + '/phases',
+      route => route.abort(), { times: 1 })
+    await page.goto(otherUrl)
+    await expect(page.getByRole('alert')).toContainText('Could not load phases')
+    await page.getByRole('button', { name: 'Retry loading phases' }).click()
+    await expect(page.getByText("Initialize this project's workflow to view its phases.")).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Current location' })).toHaveText('New study / Phases')
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})

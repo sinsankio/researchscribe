@@ -1,10 +1,10 @@
 # F07 · Phase management
 
-**Proposed for design approval.** F06 saves the sequence of phases for a project. F07 adds a **Phases** view where the researcher can inspect that sequence, open a phase, and see what needs to be in place before work can begin. The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) defines the seven phases on page 4, assigns phase records to document targets on page 14, and shows source intake and assessment within phase 2 on page 21.
+**Design approved.** Sineth accepted the F07 scope and Phases design for implementation in the project conversation. F06 saves the sequence of phases for a project. F07 adds a **Phases** view where the researcher can inspect that sequence, open a phase, and see what needs to be in place before work can begin. The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) defines the seven phases on page 4, assigns phase records to document targets on page 14, and shows source intake and assessment within phase 2 on page 21.
 
 A **document target** is the thesis or paper to which phase work and decisions belong. F07 gives initialized projects a phase view before any target exists. F16 supplies actual targets, and F08 handles researcher decisions on phase reviews. Until a target exists, the phase view presents the saved definition and its prerequisites. Project-level browsing leaves phase and approval records untouched.
 
-## Proposed interface
+## Phases interface
 
 ```text
 Orchard / Phases
@@ -26,7 +26,7 @@ Orchard is the fictional study from the handoff. **View phases** on the F06 work
 
 If the workflow is uninitialized, the overview points to the existing dashboard action. A missing phase offers **Back to phases**. Keep the project name and navigation state visible. At phone widths, stack each phase label and prerequisite. Opening a phase moves focus to its heading, and loading and errors are announced in text.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
@@ -43,6 +43,12 @@ If the workflow is uninitialized, the overview points to the existing dashboard 
 3. Open **Select sources** and verify that source scope and assessment appear together. Verify each later phase names the relevant preceding review. Reload the detail URL, then test Back and Forward.
 4. Open a different project and verify the visible state follows the selected project. Try an unknown phase key and return to its phase list. Simulate a failed read and retry after recovery.
 5. At desktop and phone widths, open the phase list from workspace navigation and inspect a phase with the keyboard. Verify focus, active navigation, and readable prerequisites.
-6. Use automated fixtures to verify stable keys, prerequisite ordering, and that any future eligibility evaluation uses the selected target's decisions. The live F07 walkthrough uses real targetless projects.
+6. Use automated fixtures to verify stable keys, prerequisite ordering, and that eligibility uses the approvals supplied for the selected target. The live F07 walkthrough uses real targetless projects.
 
-The implementation review will include the browser walkthrough and automated contract checks.
+## Verification record
+
+The production build and sixteen Python checks passed. Contract tests verified session access, the pinned phase order and keys, phase prerequisites, a missing project, and independent eligibility results for thesis and paper approval fixtures. Seven Chrome tests passed, including uninitialized and initialized projects, phase details through refresh and history, recovery from an unknown phase and a failed read, and keyboard navigation at phone width.
+
+In a separate Chrome walkthrough I created Orchard, opened Phases before initialization, returned to the dashboard to initialize, and then inspected **Select sources**. The desktop overview showed the saved sequence and prerequisites. The phone-width detail showed source scope and assessment together. [Desktop overview](phases.png) · [Compact phase detail](phase-detail.png).
+
+The live walkthrough used Chrome with a resized viewport. A physical phone, a screen reader, and real target decisions were outside this verification. Final researcher acceptance is pending.
