@@ -1,10 +1,10 @@
 # F08 · Approval management
 
-**Proposed for design approval.** F07 shows the phase sequence and prerequisites. F08 adds an **Approvals** inbox where the researcher can open a submitted revision, inspect its target and review material, and approve that exact revision or request changes. The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) defines revision-bound decisions on page 10 and the decision API on page 15.
+**Design approved.** Sineth accepted the F08 scope and review design for implementation in the project conversation. F07 shows the phase sequence and prerequisites. F08 adds an **Approvals** inbox where the researcher can open a submitted revision, inspect its target and review material, and approve that exact revision or request changes. The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) defines revision-bound decisions on page 10 and the decision API on page 15.
 
 A **review candidate** is the saved version being considered, together with the inputs and preview shown for that version. A decision records the project, target, phase, candidate revision, reviewer and time. F08 records the decision and its outcome. F09 adds revision history and comparison, and later features supply real document targets and the material submitted for review.
 
-## Proposed interface
+## Approvals interface
 
 Open **Approvals** from the workspace rail or compact menu. The inbox shows pending and decided reviews with their target, phase, and revision. A project without submitted reviews displays **No reviews yet**. The following example uses a fictional review for the isolated test workspace.
 
@@ -28,7 +28,7 @@ If another tab changes the candidate or records a decision, explain that the dis
 
 The live implementation walkthrough uses clearly labeled, fictional candidates in a separate local test workspace. Normal project creation leaves the inbox empty until a workflow feature submits a real candidate.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
@@ -40,10 +40,25 @@ The live implementation walkthrough uses clearly labeled, fictional candidates i
 
 ## Acceptance and researcher walkthrough
 
-1. Open **Approvals** in a regular project and verify the empty state. In the sample workspace, open a ready review and check the target, phase, revision, and review material.
+1. Open **Approvals** in a regular project and verify the empty state. To create the fictional review workspace, run the following from the repository root and open **Orchard (sample)**. The seed command also prints the ready thesis review route.
+
+   ```sh
+   npm --prefix web run build
+   f08_sample_dir=$(mktemp -d)
+   uv run --locked python tests/bootstrap/seed_review_workspace.py "$f08_sample_dir"
+   RESEARCHSCRIBE_DATA_DIR="$f08_sample_dir" uv run researchscribe
+   ```
+
+   Open **Requirements brief (sample)** in Approvals and check the target, phase, revision, and review material.
 2. Approve one exact version and request changes with feedback on another. Refresh and reopen both reviews. Verify each saved outcome remains attached to its original revision.
 3. Open the same pending review in two tabs. Submit from one tab and verify the other tab reports a stale review and retains its typed feedback. Reload the saved outcome.
 4. Simulate a lost successful response and retry. Verify a single decision exists. Exercise a blocked prerequisite, invalid feedback, and a review ID outside the selected project.
 5. At phone and desktop widths, verify active navigation, keyboard focus, the feedback field, and readable state and recovery messages.
 
-The implementation review will include the migration and decision API tests plus a live browser walkthrough with both empty and sample inbox states.
+## Verification record
+
+The production build, nineteen Python checks and eight Chrome tests passed. The Python tests verified the schema upgrade, review ownership, local session and origin checks, target-scoped prerequisites, revision conflicts, validated feedback, and concurrent retries. The F08 browser test exercised the empty inbox, approval and change requests, stale feedback preservation, a lost successful response, and keyboard focus at phone width.
+
+In a separate Chrome walkthrough I approved the second thesis revision, requested changes on the paper brief, and confirmed that the paper feedback was still visible after reload. [Ready review](review.png) · [Saved change request](changes-requested.png).
+
+The walkthrough used fictional candidates and Chrome with a resized viewport. Physical phones and screen readers were outside this verification. Final researcher acceptance is pending.
