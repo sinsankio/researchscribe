@@ -52,4 +52,4 @@ The production build, eleven Python checks and five live Chrome tests passed. Th
 
 In a separate live walkthrough, I saved Dark and turned off browser opening. After restart, the launcher printed a one-time link and the screen retained both preferences. Turning browser opening back on caused the launcher to invoke the configured browser command on the next run. The walkthrough used Chrome and a test browser command to verify that last launch decision. [Light appearance](settings-light.png) · [Dark appearance](settings-dark.png).
 
-Physical mobile devices, additional browsers and screen readers were outside this verification. Final researcher approval is pending.
+Physical mobile devices, additional browsers and screen readers were outside this verification. [PR #6](https://github.com/sinsankio/researchscribe/pull/6) is open for the final researcher walkthrough and approval.
