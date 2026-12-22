@@ -53,4 +53,4 @@ The production build, eight Python checks and all three Playwright Chrome journe
 
 In a separate Chrome walkthrough, I created an ongoing study and a new study through the normal form, switched back to the ongoing study in the picker, and checked the creation date and research access panel on the desktop dashboard. [Desktop screenshot](dashboard.png).
 
-Local verification used Chrome. A full screen-reader audit and other browsers were outside this verification. Final researcher acceptance is pending.
+Local verification used Chrome. A full screen-reader audit and other browsers were outside this verification. [PR #4](https://github.com/sinsankio/researchscribe/pull/4) is open for the final researcher walkthrough and approval.
