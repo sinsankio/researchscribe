@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { projectHome } from './routes'
 
 type Workflow =
   | { state: 'not_initialized' }
@@ -79,6 +80,7 @@ export function WorkflowCard({ projectId }: { projectId: string }) {
       <ol className="workflow-phases">
         {view.workflow.phases.map(phase => <li key={phase.key}>{phase.label}</li>)}
       </ol>
+      <a className="project-back" href={projectHome(projectId) + '/phases'}>View phases</a>
     </> : <>
       <p>Set up the seven-phase workflow for this project.</p>
       <div className="project-actions"><button onClick={initialize}>Initialize workflow</button></div>
