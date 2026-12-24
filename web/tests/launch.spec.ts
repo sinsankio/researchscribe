@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdtemp, writeFile, unlink, rename, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, unlink, rename, rm, copyFile, chmod, readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { once } from 'node:events'
@@ -8,10 +10,14 @@ import { createInterface } from 'node:readline'
 
 test.use({ channel: process.env.CHROME_CHANNEL || undefined })
 
-function start(storage: string) {
+function start(storage: string, extra: Record<string, string> = {}) {
+  const env: Record<string, string | undefined> = { ...process.env, RESEARCHSCRIBE_DATA_DIR: storage, ...extra }
+  if (Object.keys(extra).length) {
+    for (const name of Object.keys(env)) if (name.startsWith('ANTHROPIC_') && !(name in extra)) delete env[name]
+  }
   const server = spawn('./.venv/bin/researchscribe', ['--no-browser'], {
     cwd: path.resolve(__dirname, '../..'),
-    env: { ...process.env, RESEARCHSCRIBE_DATA_DIR: storage }
+    env
   })
   const stopped = once(server, 'exit')
   async function link() {
@@ -327,19 +333,19 @@ test('application settings apply across projects and recover stale or failed sav
     await rename(storage, original)
     await writeFile(storage, 'blocked storage')
     await saveSettings.click()
-    await expect(page.getByRole('alert')).toContainText('Local storage is unavailable')
+    await expect(page.locator('.settings-form [role="alert"]')).toContainText('Local storage is unavailable')
     await expect(dark).toBeChecked()
     await expect(autoOpen).not.toBeChecked()
     await unlink(storage)
     await rename(original, storage)
     await saveSettings.click()
-    await expect(page.getByRole('status')).toHaveText('Settings saved.')
+    await expect(page.locator('.settings-page > [role="status"]')).toHaveText('Settings saved.')
     await expect(root).toHaveAttribute('data-appearance', 'dark')
     const darkBackground = await root.evaluate(node => getComputedStyle(node).backgroundColor)
     expect(lightBackground).not.toBe(darkBackground)
 
     await other.getByRole('button', { name: 'Save settings' }).click()
-    await expect(other.getByRole('alert')).toContainText('Settings changed in another tab.')
+    await expect(other.locator('.settings-form [role="alert"]')).toContainText('Settings changed in another tab.')
     await expect(other.getByRole('radio', { name: 'Light' })).toBeChecked()
     await other.getByRole('button', { name: 'Load saved settings' }).click()
     await expect(other.getByRole('radio', { name: 'Dark' })).toBeChecked()
@@ -886,5 +892,153 @@ initialize_workflow(Path(sys.argv[1]), sys.argv[2])
   } finally {
     await application.stop()
     await rm(storage, { recursive: true, force: true })
+  }
+})
+
+async function agentFixtures() {
+  const temp = await mkdtemp(path.join(tmpdir(), 'rs-agents-test-'))
+  const fake = path.join(temp, 'fake-codex')
+  await mkdir(fake)
+  await mkdir(path.join(temp, 'home'))
+  const codex = path.join(fake, 'codex')
+  await copyFile(path.resolve(__dirname, '../../tests/bootstrap/fake_codex.py'), codex)
+  await chmod(codex, 0o755)
+  const claude = { mode: 'ok', requests: [] as string[] }
+  const server = createServer((request, response) => {
+    claude.requests.push(`${request.method} ${request.url}`)
+    const failing = claude.mode === 'unauthorized' || request.method !== 'GET'
+    response.writeHead(failing ? 401 : 200, { 'Content-Type': 'application/json' })
+    response.end(JSON.stringify(failing
+      ? { type: 'error', error: { type: 'authentication_error', message: 'sample failure' } }
+      : { data: ['claude-opus-5-5', 'claude-haiku-5-5'].map(id => ({ type: 'model', id, display_name: id, created_at: '2026-01-01T00:00:00Z' })),
+          has_more: false, first_id: 'claude-opus-5-5', last_id: 'claude-haiku-5-5' }))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  return {
+    temp, fake, codex, claude, base,
+    scenario: (values: object) => writeFile(path.join(fake, 'scenario.json'), JSON.stringify(values)),
+    pid: async () => Number(await readFile(path.join(fake, 'pid'), 'utf8')),
+    close: async () => { server.close(); await rm(temp, { recursive: true, force: true }) },
+  }
+}
+
+test('agent providers check, sign in, switch and recover', async ({ page }) => {
+  const fixtures = await agentFixtures()
+  const storage = path.join(fixtures.temp, 'data')
+  const env = {
+    RESEARCHSCRIBE_CODEX_PATH: fixtures.codex, HOME: path.join(fixtures.temp, 'home'),
+    ANTHROPIC_API_KEY: 'sample-test-key-not-real', ANTHROPIC_BASE_URL: fixtures.base,
+  }
+  await fixtures.scenario({ login_delay: 1.5 })
+  let application = start(storage, env)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(link)
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    const section = page.getByRole('region', { name: 'Agent providers' })
+    const codex = section.getByRole('article', { name: 'Codex App Server' })
+    const claude = section.getByRole('article', { name: 'Claude' })
+    const none = section.getByRole('radio', { name: 'None' })
+    const codexRadio = section.getByRole('radio', { name: /Codex App Server/ })
+    const claudeRadio = section.getByRole('radio', { name: /^Claude/ })
+    await expect(none).toBeChecked()
+    await expect(codex.locator('.provider-badge')).toHaveText('Not checked')
+    await expect(codexRadio).toBeDisabled()
+    await expect(section).toContainText('Agent analysis: Unavailable until execution restrictions are verified.')
+
+    await codex.getByRole('button', { name: 'Check' }).click()
+    await expect(codex.locator('.provider-badge')).toHaveText('Signed out')
+    await expect(codex).toContainText('0.179.0 · tested with this release')
+    await expect(codex).toContainText('3 available · default "Sample model 2"')
+    await expect(codex.getByRole('button', { name: 'Check again' })).toBeFocused()
+
+    await codex.getByRole('button', { name: 'Sign in with ChatGPT' }).click()
+    await expect(codex.locator('.provider-badge')).toHaveText('Sign-in pending')
+    await expect(codex.getByRole('link', { name: 'Open the ChatGPT sign-in page' }))
+      .toHaveAttribute('href', 'https://auth.example.test/oauth/authorize?state=sample')
+    await expect(codex.locator('.provider-status')).toBeFocused()
+    await expect(codex.locator('.provider-badge')).toHaveText('Connected', { timeout: 10000 })
+    await expect(codex).toContainText('Signed in with ChatGPT · Plus plan')
+    await codexRadio.check()
+    await expect(section.getByRole('status')).toHaveText('Active provider saved: Codex App Server.')
+
+    await claude.getByRole('button', { name: 'Check' }).click()
+    await expect(claude.locator('.provider-badge')).toHaveText('Connected')
+    await expect(claude).toContainText('API key from ANTHROPIC_API_KEY')
+    await expect(claude).toContainText('2 available · claude-opus-5-5 available')
+    await expect(claude).not.toContainText('sample-test-key-not-real')
+    const other = await page.context().newPage()
+    await other.goto(origin + '/#/settings')
+    await expect(other.getByRole('radio', { name: /Codex App Server/ })).toBeChecked()
+    await claudeRadio.check()
+    await expect(section.getByRole('status')).toHaveText('Active provider saved: Claude.')
+    await other.getByRole('radio', { name: 'None' }).check()
+    const otherSection = other.getByRole('region', { name: 'Agent providers' })
+    await expect(otherSection.getByRole('alert')).toContainText('Agent provider settings changed in another tab.')
+    await otherSection.getByRole('button', { name: 'Load current settings' }).click()
+    await expect(other.getByRole('radio', { name: /^Claude/ })).toBeChecked()
+    await other.close()
+
+    process.kill(await fixtures.pid(), 'SIGKILL')
+    await page.reload()
+    await expect(codex.locator('.provider-badge')).toHaveText('Connection lost')
+    await codex.getByRole('button', { name: 'Reconnect' }).click()
+    await expect(codex.locator('.provider-badge')).toHaveText('Connected')
+
+    await application.stop()
+    application = start(storage, env)
+    await page.goto(await application.link())
+    await page.goto(new URL(page.url()).origin + '/#/settings')
+    await expect(claudeRadio).toBeChecked()
+    await expect(codex.locator('.provider-badge')).toHaveText('Connected')
+    fixtures.claude.mode = 'unauthorized'
+    await claude.getByRole('button', { name: 'Check again' }).click()
+    await expect(claude.locator('.provider-badge')).toHaveText('Signed out')
+    await expect(section).toContainText('Claude is still the active provider but is unavailable: signed out.')
+    await expect(claudeRadio).toBeChecked()
+    expect(fixtures.claude.requests.every(request => request.startsWith('GET /v1/models'))).toBe(true)
+  } finally {
+    await application.stop()
+    await fixtures.close()
+  }
+})
+
+test('agent providers explain missing tools by keyboard at phone width', async ({ page }) => {
+  const fixtures = await agentFixtures()
+  const application = start(path.join(fixtures.temp, 'data'), {
+    RESEARCHSCRIBE_CODEX_PATH: path.join(fixtures.temp, 'missing', 'codex'), HOME: path.join(fixtures.temp, 'home'),
+    ANTHROPIC_BASE_URL: fixtures.base,
+  })
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(await application.link())
+    await page.goto(new URL(page.url()).origin + '/#/settings')
+    const section = page.getByRole('region', { name: 'Agent providers' })
+    const codex = section.getByRole('article', { name: 'Codex App Server' })
+    const claude = section.getByRole('article', { name: 'Claude' })
+    await codex.getByRole('button', { name: 'Check' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(codex.locator('.provider-badge')).toHaveText('Not installed')
+    await expect(codex).toContainText('Codex CLI not found.')
+    await expect(codex.getByRole('button', { name: 'Check again' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(claude.getByRole('button', { name: 'Check' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(claude.locator('.provider-badge')).toHaveText('Signed out')
+    await expect(claude).toContainText('No credentials found. Run ant auth login, or set ANTHROPIC_API_KEY')
+    await expect(section.getByRole('radio', { name: /Codex App Server/ })).toBeDisabled()
+    await expect(section.getByRole('radio', { name: /^Claude/ })).toBeDisabled()
+    await expect(section.getByRole('radio', { name: 'None' })).toBeChecked()
+    const [first, second] = await Promise.all([codex.boundingBox(), claude.boundingBox()])
+    expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    expect(fixtures.claude.requests).toEqual([])
+  } finally {
+    await application.stop()
+    await fixtures.close()
   }
 })
