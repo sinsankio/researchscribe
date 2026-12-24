@@ -45,5 +45,5 @@ def main():
             opened = False
         if not opened:
             print(f"Open this one-time link in your browser: {url}", flush=True)
-        uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False)).run(sockets=[listener])
+        uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False, timeout_graceful_shutdown=1)).run(sockets=[listener])
 

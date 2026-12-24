@@ -43,6 +43,7 @@ class ReviewsTests(unittest.TestCase):
     def test_upgrade_empty_inbox_and_project_scope(self):
         database = self.data / "workspace.sqlite3"
         with closing(sqlite3.connect(database)) as db, db:
+            db.execute("DROP TABLE project_events")
             db.execute("DROP TABLE review_decisions")
             db.execute("DROP TABLE review_candidates")
             db.execute("DROP TABLE reviews")

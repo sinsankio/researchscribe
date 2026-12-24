@@ -1,9 +1,10 @@
 from contextlib import closing, contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def migrate(db: sqlite3.Connection, version: int):
@@ -69,7 +70,30 @@ def migrate(db: sqlite3.Connection, version: int):
                 decided_at TEXT NOT NULL
             )
         """)
-        db.execute("PRAGMA user_version = 4")
+    if version < 5:
+        db.execute("""
+            CREATE TABLE project_events (
+                project_id TEXT NOT NULL REFERENCES projects(id),
+                sequence INTEGER NOT NULL CHECK (sequence > 0),
+                kind TEXT NOT NULL CHECK (kind IN (
+                    'recording_started', 'project_created', 'workflow_initialized',
+                    'candidate_submitted', 'review_approved', 'changes_requested'
+                )),
+                occurred_at TEXT NOT NULL,
+                target_label TEXT,
+                review_id TEXT,
+                revision INTEGER,
+                summary TEXT NOT NULL,
+                PRIMARY KEY (project_id, sequence)
+            )
+        """)
+        # Projects saved before activity recording keep their records; their timeline starts here.
+        db.execute("""
+            INSERT INTO project_events (project_id, sequence, kind, occurred_at, summary)
+            SELECT id, 1, 'recording_started', ?, 'Activity recording began with this upgrade' FROM projects
+        """, (datetime.now(timezone.utc).isoformat(),))
+    if version < SCHEMA_VERSION:
+        db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 @contextmanager

@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 
+from app.domain.activity import record_event
 from app.domain.storage import workspace_database
 
 
@@ -110,6 +111,7 @@ def initialize_workflow(directory: Path, project_id: str):
             INSERT INTO project_workflows (project_id, definition_version, initialized_at)
             VALUES (?, ?, ?)
         """, (project_id, CURRENT_DEFINITION_VERSION, initialized_at))
+        record_event(db, project_id, "workflow_initialized", "Workflow initialized")
         return _initialized(project_id, CURRENT_DEFINITION_VERSION, initialized_at), True
 
 
