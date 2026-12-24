@@ -708,3 +708,165 @@ for _ in range(2):
     await rm(storage, { recursive: true, force: true })
   }
 })
+
+function python(script: string, ...args: string[]) {
+  execFileSync('./.venv/bin/python', ['-c', script, ...args], { cwd: path.resolve(__dirname, '../..') })
+}
+const submitSample = `
+import sys
+from pathlib import Path
+from app.domain.reviews import submit_candidate
+for index in range(int(sys.argv[3])):
+    submit_candidate(Path(sys.argv[1]), project_id=sys.argv[2], target_key="paper", target_label="Paper",
+                     phase_key="requirements", title="Paper brief (sample)",
+                     preview=f"Fictional paper brief {index}", inputs=("Fictional input",))
+`
+
+test('activity follows live decisions, reconnects and reloads after a stream reset', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-activity-test-'))
+  const sampleRoute = execFileSync('./.venv/bin/python',
+    ['tests/bootstrap/seed_review_workspace.py', storage],
+    { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' }).trim()
+  const projectId = sampleRoute.split('/')[3]
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.addInitScript(() => {
+      const Native = window.EventSource
+      const opened: EventSource[] = []
+      Object.assign(window, { __streams: opened })
+      window.EventSource = class extends Native {
+        constructor(url: string | URL, init?: EventSourceInit) { super(url, init); opened.push(this) }
+      }
+    })
+    const dropStream = () => page.evaluate(() => {
+      const stream = (window as unknown as { __streams: EventSource[] }).__streams.at(-1)!
+      stream.dispatchEvent(new Event('error'))
+    })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(link)
+    await page.goto(`${origin}/#/projects/${projectId}/activity`)
+    await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeFocused()
+    const status = page.locator('.activity-connection')
+    const entries = page.locator('.activity-list li')
+    await expect(status).toHaveText('Live')
+    await expect(page.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByText('3 reviews awaiting a decision')).toBeVisible()
+    await expect(page.getByText('2 ready · 1 waiting on a prerequisite')).toBeVisible()
+    await expect(entries).toHaveCount(6)
+    await expect(page.getByText('Activity recording began with this upgrade')).toHaveCount(0)
+
+    const other = await page.context().newPage()
+    await other.goto(origin + sampleRoute)
+    await other.getByRole('button', { name: 'Approve revision 2' }).click()
+    await expect(other.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible()
+    await other.close()
+    const approved = page.getByRole('link', { name: 'Open history: Requirements brief (sample) · Thesis · Revision 2 approved' })
+    await expect(approved).toBeVisible()
+    await expect(entries).toHaveCount(7)
+    await expect(page.getByText('2 reviews awaiting a decision')).toBeVisible()
+    await expect(page.getByText('2 ready · 0 waiting on a prerequisite')).toBeVisible()
+    await expect(page.locator('[aria-live="polite"]')).toHaveText('1 new activity entry')
+
+    const blockStream = (route: import('@playwright/test').Route) => route.abort()
+    await page.route('**/events?*', blockStream)
+    await dropStream()
+    await expect(status).toHaveText('Reconnecting…')
+    await expect(page.getByText('Showing the last loaded activity')).toBeVisible()
+    await expect(entries).toHaveCount(7)
+    python(submitSample, storage, projectId, '2')
+    await expect(status).toHaveText('Connection unavailable', { timeout: 15000 })
+    await expect(entries).toHaveCount(7)
+    await page.unroute('**/events?*', blockStream)
+    const reconnect = page.getByRole('button', { name: 'Reconnect' })
+    await reconnect.focus()
+    await page.keyboard.press('Enter')
+    await expect(status).toHaveText('Live', { timeout: 10000 })
+    await expect(entries).toHaveCount(9)
+    const sequences = await entries.evaluateAll(items => items.map(item => item.getAttribute('data-sequence')))
+    expect(new Set(sequences).size).toBe(9)
+    expect(sequences).toEqual(['9', '8', '7', '6', '5', '4', '3', '2', '1'])
+
+    await page.route('**/events?*', route => route.fulfill({
+      status: 200, contentType: 'text/event-stream', body: 'event: reset\ndata: {}\n\n' }), { times: 1 })
+    await dropStream()
+    await expect(page.locator('[aria-live="polite"]')).toHaveText('Activity reloaded', { timeout: 10000 })
+    await expect(status).toHaveText('Live', { timeout: 10000 })
+    await expect(entries).toHaveCount(9)
+    expect(await page.evaluate(async url => (await fetch(url)).text(),
+      `/v1/projects/${projectId}/events?after=999`)).toBe('event: reset\ndata: {}\n\n')
+
+    await approved.click()
+    await expect(page).toHaveURL(/history\?revision=2$/)
+    await expect(page.getByRole('heading', { name: 'Viewing revision 2' })).toBeVisible()
+
+    await page.goto(`${origin}/#/projects/${projectId}/activity`)
+    await expect(status).toHaveText('Live')
+    await page.route('**/state', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }))
+    await dropStream()
+    await expect(status).toHaveText('Session expired', { timeout: 10000 })
+    await expect(page.getByRole('alert')).toContainText('Restart ResearchScribe')
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})
+
+test('activity pages older entries by keyboard and follows the selected project', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-activity-pages-'))
+  const sampleRoute = execFileSync('./.venv/bin/python',
+    ['tests/bootstrap/seed_review_workspace.py', storage],
+    { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' }).trim()
+  const projectId = sampleRoute.split('/')[3]
+  python(submitSample, storage, projectId, '20')
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(link)
+    await page.goto(`${origin}/#/projects/${projectId}/activity`)
+    const entries = page.locator('.activity-list li')
+    await expect(entries).toHaveCount(20)
+    const older = page.getByRole('button', { name: 'Load older activity' })
+    await older.focus()
+    await page.keyboard.press('Enter')
+    await expect(entries).toHaveCount(26)
+    await expect(older).toHaveCount(0)
+    await expect(entries.last()).toContainText('Project created')
+    await expect(page.locator('.activity-list li[data-sequence="6"]')).toBeFocused()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const time = await entries.first().locator('time').boundingBox()
+    const description = await entries.first().locator('span').first().boundingBox()
+    const action = await entries.first().locator('a').boundingBox()
+    expect(description!.y).toBeGreaterThanOrEqual(time!.y + time!.height)
+    expect(action!.y).toBeGreaterThanOrEqual(description!.y + description!.height)
+
+    await page.getByRole('button', { name: 'Menu' }).click()
+    const menu = page.getByRole('dialog', { name: 'Workspace menu' })
+    await expect(menu.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page')
+    await menu.getByRole('button', { name: 'Open saved project' }).click()
+    await page.getByRole('dialog', { name: 'Open saved project' }).getByRole('button', { name: /Empty project/ }).click()
+    await page.getByRole('heading', { name: 'Empty project (sample)' }).waitFor()
+    await page.getByRole('button', { name: 'Menu' }).click()
+    await menu.getByRole('link', { name: 'Activity' }).click()
+    await expect(page.locator('.activity-connection')).toHaveText('Live')
+    await expect(entries).toHaveCount(1)
+    await expect(page.getByText('Workflow not initialized')).toBeVisible()
+    const emptyId = await page.evaluate(() => decodeURIComponent(location.hash.split('/')[2]))
+    python(submitSample, storage, projectId, '1')
+    python(`
+import sys
+from pathlib import Path
+from app.domain.workflows import initialize_workflow
+initialize_workflow(Path(sys.argv[1]), sys.argv[2])
+`, storage, emptyId)
+    await expect(page.getByRole('link', { name: 'Open phases: Workflow initialized' })).toBeVisible()
+    await expect(entries).toHaveCount(2)
+    await expect(page.locator('.activity-summary').getByText('Workflow initialized', { exact: true })).toBeVisible()
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})
