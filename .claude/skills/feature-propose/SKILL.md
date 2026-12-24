@@ -35,5 +35,5 @@ Keep the research data boundary. The shipped agent gets approved read-only excer
 1. Set the roadmap row to `Awaiting design approval` and link the record from that row.
 2. Run `python3 -m unittest discover -s tests/repository -v`.
 3. Commit `docs(FNN): propose <summary>`.
-4. Present the scope, interface, contract and acceptance criteria to the researcher. Ask for explicit design approval. If a PR is open, ask for it as a PR comment.
+4. Present the scope, interface, contract and acceptance criteria to the researcher. Ask for explicit design approval in the conversation.
 5. Wait. Do not write application code until the researcher approves.

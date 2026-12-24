@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { AgentProviders } from './agent-providers'
 
 const appearances = { system: 'System', light: 'Light', dark: 'Dark' } as const
 type Appearance = keyof typeof appearances
@@ -154,5 +155,6 @@ export function SettingsPage({ settings }: { settings: ReturnType<typeof useAppl
       {saveError && <p className="settings-error" role="alert">{saveError}</p>}
     </form>}
     <p role="status">{loading ? 'Loading settings…' : saving ? 'Saving settings…' : message}</p>
+    <AgentProviders />
   </div>
 }

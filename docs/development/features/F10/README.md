@@ -134,3 +134,9 @@ git worktree remove /tmp/rs-f09
 ```
 
 `PYTHONPATH` makes the worktree's F09 code load instead of the editable install. Open Activity for the sample project and compare the summary with Approvals.
+
+## Merge checkpoint
+
+Sineth gave final approval in the Claude Code conversation on 2026-12-24: “PR #12 is accepted, merge it.” Before that, Sineth checked the feature on two fictional workspaces I launched: an upgraded F09 workspace and a fresh sample workspace. When I read the PR, it had no comments or reviews, so the conversation is the approval reference. GitHub shows that `sinsankio` merged [PR #12](https://github.com/sinsankio/researchscribe/pull/12) on 2026-12-24 at 09:24:40 UTC as `ecf62d791bbd7d4ca143c326552c0267e3302606`. This is a two-parent merge commit of main `02f3877` and the branch head `47be7fc`. Claude did not run the merge. All four GitHub checks passed on the final head.
+
+Local main was fast-forwarded to the same commit and matched origin/main. The production build, four repository checks, twenty-two Python checks and twelve Chrome regression tests passed on the merged checkout.
