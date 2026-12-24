@@ -1,7 +1,7 @@
 export type WorkspaceRoute =
   | { kind: 'welcome' }
   | { kind: 'settings' }
-  | { kind: 'project'; id: string; home: string; section: 'home' | 'settings' | 'phases' | 'approvals' | 'unavailable'; phaseKey?: string; reviewId?: string }
+  | { kind: 'project'; id: string; home: string; section: 'home' | 'settings' | 'phases' | 'approvals' | 'unavailable'; phaseKey?: string; reviewId?: string; history?: boolean; revision?: string; compare?: string }
   | { kind: 'unavailable' }
 
 export function projectHome(id: string) {
@@ -13,15 +13,19 @@ export function readWorkspaceRoute(): WorkspaceRoute {
   if (hash === '' || hash === '#' || hash === '#/') return { kind: 'welcome' }
   if (hash === '#/settings' || hash === '#/settings/') return { kind: 'settings' }
 
-  const match = /^#\/projects\/([^/]+)(\/.*)?$/.exec(hash)
+  const [pathHash, query = ''] = hash.split('?')
+  const match = /^#\/projects\/([^/]+)(\/.*)?$/.exec(pathHash)
   if (!match) return { kind: 'unavailable' }
   try {
     const id = decodeURIComponent(match[1])
     const path = match[2]?.replace(/\/$/, '')
-    const approvalsPath = path?.match(/^\/approvals(?:\/([^/]+))?$/)
+    const approvalsPath = path?.match(/^\/approvals(?:\/([^/]+)(\/history)?)?$/)
     if (approvalsPath) {
       const reviewId = approvalsPath[1] ? decodeURIComponent(approvalsPath[1]) : undefined
-      return { kind: 'project', id, home: projectHome(id), section: 'approvals', reviewId }
+      const params = new URLSearchParams(query)
+      return { kind: 'project', id, home: projectHome(id), section: 'approvals', reviewId,
+        history: Boolean(approvalsPath[2]), revision: params.get('revision') ?? undefined,
+        compare: params.get('compare') ?? undefined }
     }
     const phasePath = path?.match(/^\/phases(?:\/([^/]+))?$/)
     if (phasePath) {

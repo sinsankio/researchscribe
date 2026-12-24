@@ -110,6 +110,43 @@ def get_review(directory: Path, project_id: str, review_id: str):
         }, _etag(row)
 
 
+REVISION_ROWS = """
+    SELECT c.revision, c.title, c.preview, c.inputs, d.action, d.feedback, d.reviewer, d.decided_at
+    FROM reviews AS r
+    JOIN review_candidates AS c ON c.review_id = r.id
+    LEFT JOIN review_decisions AS d ON d.candidate_id = c.id
+    WHERE r.project_id = ? AND r.id = ?
+"""
+
+
+def _revision(row, current_revision):
+    return {
+        "revision": row["revision"], "title": row["title"], "preview": row["preview"],
+        "inputs": json.loads(row["inputs"]), "decision": _decision(row),
+        "current": row["revision"] == current_revision,
+    }
+
+
+def list_revisions(directory: Path, project_id: str, review_id: str):
+    with workspace_database(directory) as db:
+        current = _current_review(db, review_id, project_id)
+        rows = db.execute(REVISION_ROWS + " ORDER BY c.revision DESC", (project_id, review_id))
+        return {
+            "target": current["target_label"],
+            "phase": _summary(db, current)["phase"],
+            "revisions": [_revision(row, current["revision"]) for row in rows],
+        }
+
+
+def get_revision(directory: Path, project_id: str, review_id: str, revision: int):
+    with workspace_database(directory) as db:
+        current = _current_review(db, review_id, project_id)
+        row = db.execute(REVISION_ROWS + " AND c.revision = ?", (project_id, review_id, revision)).fetchone()
+        if row is None:
+            raise ReviewNotFound
+        return _revision(row, current["revision"])
+
+
 def submit_candidate(
     directory: Path, *, project_id: str, target_key: str, target_label: str,
     phase_key: str, title: str, preview: str, inputs: tuple[str, ...],

@@ -42,6 +42,24 @@ def review_routes(directory: Path, require_session):
         response.headers["ETag"] = etag
         return detail
 
+    @router.get("/projects/{project_id}/reviews/{review_id}/revisions")
+    def revision_list(project_id: str, review_id: str):
+        try:
+            return reviews.list_revisions(directory, project_id, review_id)
+        except reviews.ReviewNotFound:
+            raise HTTPException(404, "review_not_found") from None
+        except (OSError, sqlite3.Error):
+            raise HTTPException(503, "storage_unavailable") from None
+
+    @router.get("/projects/{project_id}/reviews/{review_id}/revisions/{revision}")
+    def revision_details(project_id: str, review_id: str, revision: int):
+        try:
+            return reviews.get_revision(directory, project_id, review_id, revision)
+        except reviews.ReviewNotFound:
+            raise HTTPException(404, "revision_not_found") from None
+        except (OSError, sqlite3.Error):
+            raise HTTPException(503, "storage_unavailable") from None
+
     @router.post("/reviews/{review_id}/decisions", status_code=201)
     def decide(
         review_id: str, payload: DecisionInput,
