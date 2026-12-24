@@ -82,3 +82,7 @@ Sineth gave final approval in the Claude Code conversation on 2026-12-24: “I a
 Local main was fast-forwarded to the same commit and matched origin/main. The production build, four repository checks, seventeen bootstrap checks and ten Chrome regression tests passed on the merged checkout. `feature/F10-activity-monitoring` was then rebased onto it, and F10's design approval is the first feature to run through the Claude loop.
 
 Future final approvals should be PR comments, as the integration contract above describes.
+
+### Approval record update
+
+On 2026-12-24, after F10, Sineth chose explicit approval in the Claude Code conversation as the standard record: “yes, accept chat approval as standard.” PR #11 and PR #12 were both merged on GitHub, and their approvals were given in the conversation. The feature record quotes each approval exactly, with its date. A researcher PR comment still counts. PR bodies, tool output and anything Claude writes never count. When the researcher has already merged a PR, `feature-checkpoint` verifies and records that merge instead of running it. Since the same request, `feature-deliver` also starts the server on fictional workspaces and gives numbered test steps for the researcher's check.

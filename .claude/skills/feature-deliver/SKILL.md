@@ -53,7 +53,7 @@ Add regression coverage to `tests/bootstrap/` and `web/tests/launch.spec.ts`. Co
 2. Update the README usage paragraph and the roadmap status.
 3. Commit `docs(FNN): link the <feature> review`.
 4. Confirm `gh auth status` shows `sinsankio`. Push the branch and open one PR against `main`. Fill the four sections of `.github/pull_request_template.md`: approved design, implementation, verification and merge decision. End the PR with "Final researcher acceptance is pending."
-5. Give the researcher the PR link and the repeatable walkthrough. Ask them to verify manually and to record final approval or requested changes as a PR comment.
+5. Give the researcher the PR link and the repeatable walkthrough. Start the server on a fictional temporary workspace (and any extra workspace a step needs, such as an older-version one for an upgrade), give the one-time links, and give numbered test steps that follow the acceptance criteria, with the expected result for each. Ask the researcher to verify manually and to give final approval or requested changes in the conversation. Stop the servers by PID when they finish.
 6. Make review fixes on the same branch with `fix(FNN)` commits, re-run the checks and update the record.
 
 Do not merge. Merging belongs to `feature-checkpoint`, after explicit final approval.
