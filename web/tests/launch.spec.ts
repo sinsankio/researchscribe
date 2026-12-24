@@ -782,6 +782,7 @@ test('activity follows live decisions, reconnects and reloads after a stream res
     const reconnect = page.getByRole('button', { name: 'Reconnect' })
     await reconnect.focus()
     await page.keyboard.press('Enter')
+    await expect(status).toBeFocused()
     await expect(status).toHaveText('Live', { timeout: 10000 })
     await expect(entries).toHaveCount(9)
     const sequences = await entries.evaluateAll(items => items.map(item => item.getAttribute('data-sequence')))
@@ -797,6 +798,12 @@ test('activity follows live decisions, reconnects and reloads after a stream res
     expect(await page.evaluate(async url => (await fetch(url)).text(),
       `/v1/projects/${projectId}/events?after=999`)).toBe('event: reset\ndata: {}\n\n')
 
+    await expect(page.getByRole('link', { name: 'Open review: Requirements brief (sample) · Thesis · Revision 2 submitted' }))
+      .toHaveAttribute('href', new RegExp(`/approvals/${sampleRoute.split('/').at(-1)}$`))
+    await page.getByRole('link', { name: 'Open revision: Requirements brief (sample) · Thesis · Revision 1 submitted' }).click()
+    await expect(page).toHaveURL(/history\?revision=1$/)
+    await expect(page.getByRole('heading', { name: 'Viewing revision 1' })).toBeVisible()
+    await page.goBack()
     await approved.click()
     await expect(page).toHaveURL(/history\?revision=2$/)
     await expect(page.getByRole('heading', { name: 'Viewing revision 2' })).toBeVisible()
@@ -819,7 +826,7 @@ test('activity pages older entries by keyboard and follows the selected project'
     ['tests/bootstrap/seed_review_workspace.py', storage],
     { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' }).trim()
   const projectId = sampleRoute.split('/')[3]
-  python(submitSample, storage, projectId, '20')
+  python(submitSample, storage, projectId, '40')
   const application = start(storage)
   try {
     const link = await application.link()
@@ -832,10 +839,21 @@ test('activity pages older entries by keyboard and follows the selected project'
     const older = page.getByRole('button', { name: 'Load older activity' })
     await older.focus()
     await page.keyboard.press('Enter')
-    await expect(entries).toHaveCount(26)
+    await expect(entries).toHaveCount(40)
+    await expect(older).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(entries).toHaveCount(46)
     await expect(older).toHaveCount(0)
     await expect(entries.last()).toContainText('Project created')
-    await expect(page.locator('.activity-list li[data-sequence="6"]')).toBeFocused()
+    const firstOlder = page.locator('.activity-list li[data-sequence="6"]')
+    await expect(firstOlder).toBeFocused()
+    const reading = page.locator('.activity-list li[data-sequence="20"]')
+    await reading.evaluate(item => item.scrollIntoView({ block: 'center' }))
+    const before = (await reading.boundingBox())!.y
+    python(submitSample, storage, projectId, '1')
+    await expect(entries).toHaveCount(47)
+    expect(Math.abs((await reading.boundingBox())!.y - before)).toBeLessThan(2)
+    await expect(firstOlder).toBeFocused()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const time = await entries.first().locator('time').boundingBox()
     const description = await entries.first().locator('span').first().boundingBox()
