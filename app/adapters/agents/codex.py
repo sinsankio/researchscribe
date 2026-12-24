@@ -308,7 +308,7 @@ class CodexProvider:
         threading.Thread(target=self._recheck, name="codex-login-recheck", daemon=True).start()
 
     def _recheck(self):
-        self.on_change(self.check())
+        self.on_change(self.check(keep_login_outcome=True))
 
     def _guarded(self, action):
         try:
@@ -328,8 +328,11 @@ class CodexProvider:
 
     # Provider interface
 
-    def check(self) -> CheckResult:
+    def check(self, keep_login_outcome: bool = False) -> CheckResult:
         with self.lock:
+            if not keep_login_outcome:
+                with self.state:
+                    self.login_outcome = None
             result = self._guarded(lambda: self._prepare() or self._read_account())
             if result.status != "connection_lost":
                 with self.state:

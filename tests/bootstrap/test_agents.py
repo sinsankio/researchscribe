@@ -220,6 +220,7 @@ class AgentProviderTests(unittest.TestCase):
         canceled = self.provider("codex", response.json())
         self.assertEqual((canceled["status"], canceled["login_outcome"]), ("signed_out", "canceled"))
         self.assertIn({"loginId": login["login_id"]}, [m.get("params") for m in self.received() if m.get("method") == "account/login/cancel"])
+        self.assertIsNone(self.check("codex")["login_outcome"])
         self.restart()
         self.scenario(login="fail")
         self.post("/v1/agent/providers/codex/login")
