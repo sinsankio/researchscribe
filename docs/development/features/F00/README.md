@@ -70,7 +70,7 @@ The researcher's personal setup lives outside Git. It is a global `~/.claude/CLA
 
 **Coverage limits:**
 - The deny rules cover Claude's file-reading tools only. A shell command such as `cat` on a database is still governed by the instruction in `AGENTS.md` and the permission prompt, not by a deny rule.
-- I could not see from inside the session whether the first `git push` and `gh pr create` showed a permission prompt. The session was in auto mode. The researcher confirms on the next push whether the prompt appeared. If it did not, the `ask` rules are not enforced in this setup and the record will say so.
+- **Prompt before push.** On 2026-12-24 Sineth confirmed that pushing the approval-rule fix to PR #11 showed a permission prompt, which confirms the `ask` rule for `git push` in auto mode. The prompts for merge, PR creation, reset and rebase use the same rule syntax and were not triggered separately. Walkthrough step 2 checks the merge prompt.
 - Walkthrough step 2 targets PR #11 itself. Deny that prompt.
 - Walkthrough steps 1–4 need a fresh session, because they depend on how the researcher's session loads configuration.
 - The skills have not yet run a full feature. F10 will be their first run.
