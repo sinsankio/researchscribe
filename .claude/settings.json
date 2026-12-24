@@ -1,0 +1,46 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv sync --locked:*)",
+      "Bash(uv run researchscribe:*)",
+      "Bash(uv run python -m unittest:*)",
+      "Bash(uv run --locked python -m unittest:*)",
+      "Bash(python3 -m unittest:*)",
+      "Bash(npm --prefix web ci)",
+      "Bash(npm --prefix web run build)",
+      "Bash(npm --prefix web exec -- playwright:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(git fetch:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(gh auth status:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr diff:*)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(git merge:*)",
+      "Bash(git reset:*)",
+      "Bash(git rebase:*)"
+    ],
+    "deny": [
+      "Read(~/.local/share/researchscribe/**)",
+      "Read(**/*.sqlite)",
+      "Read(**/*.sqlite3)",
+      "Read(**/*.sqlite-wal)",
+      "Read(**/*.sqlite-shm)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(./.local/**)"
+    ]
+  }
+}

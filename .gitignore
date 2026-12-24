@@ -19,3 +19,4 @@ test-results/
 *.sqlite-shm
 
 *.egg-info/
+.claude/settings.local.json
