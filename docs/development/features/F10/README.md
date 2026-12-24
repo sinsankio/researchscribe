@@ -1,10 +1,10 @@
 # F10 · Activity and progress monitoring
 
-**Proposed for design approval.** F10 adds **Activity** to the project rail and compact menu. It shows a saved timeline of project changes and updates while the view is open. The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) specifies visible task states on page 12 and replayable events on page 15.
+**Design approved.** On 2026-12-24 Sineth approved the F10 design in the Claude Code conversation: “I approve the F10 design, go ahead.” F10 adds **Activity** to the project rail and compact menu. It shows a saved timeline of project changes and updates while the view is open. The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) specifies visible task states on page 12 and replayable events on page 15.
 
 At this stage the activity comes from the existing project, workflow and review commands. Agent tasks will supply queued, running, paused, failed and completed events when task management arrives in F14.
 
-## Proposed interface
+## Interface
 
 The following sample uses fictional reviews and illustrative times.
 
@@ -29,7 +29,7 @@ The summary shows workflow setup and the number of current review candidates awa
 
 Show **Live**, **Reconnecting…**, or **Connection unavailable** in text. Keep the last loaded activity visible during reconnect, mark it as awaiting refresh, and offer **Reconnect** after a persistent failure. An expired session provides relaunch guidance. Announce connection changes and new-entry counts politely without moving keyboard focus. At phone width, stack the time, event description and action.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
