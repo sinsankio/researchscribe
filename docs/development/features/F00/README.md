@@ -40,7 +40,7 @@ After fast-forwarding, local main and origin/main matched the two-parent merge c
 | Surface | Behavior |
 | --- | --- |
 | GitHub | `gh` acts as the repository owner. Claude opens the PR, reads checks and comments, and merges only after the permission prompt. |
-| Approval record | The researcher writes design and final approvals as PR comments. Examples: "I approve the F10 design" and "I approve F10. Merge PR #11". A passing PR or CI status is not approval. Earlier records citing the project conversation remain as written. |
+| Approval record | Design approval comes before any PR exists. It is taken from the conversation, quoted exactly in the feature record, or from a comment on a draft PR. Final approval is a PR comment, for example "I approve F10. Merge PR #12", and never the PR body. `gh` uses the researcher's own account, so Claude never posts approval-like text and confirms the quoted approval with the researcher before merging. A passing PR or CI status is not approval. Earlier records citing the project conversation remain as written. |
 | Evidence | Committed screenshots come from Playwright. Live walkthroughs use Chrome through Claude, and their observations go in the feature record. |
 | Research data boundary | Unchanged. The deny rules add an enforced layer to the existing instruction. |
 | Personal setup | Communication preferences and the writing-style skill live in the researcher's own Claude configuration, outside Git. |
@@ -70,5 +70,7 @@ The researcher's personal setup lives outside Git. It is a global `~/.claude/CLA
 
 **Coverage limits:**
 - The deny rules cover Claude's file-reading tools only. A shell command such as `cat` on a database is still governed by the instruction in `AGENTS.md` and the permission prompt, not by a deny rule.
-- The `ask` prompts and walkthrough steps 1–4 need a fresh session, because they depend on how the researcher's session loads configuration.
+- I could not see from inside the session whether the first `git push` and `gh pr create` showed a permission prompt. The session was in auto mode. The researcher confirms on the next push whether the prompt appeared. If it did not, the `ask` rules are not enforced in this setup and the record will say so.
+- Walkthrough step 2 targets PR #11 itself. Deny that prompt.
+- Walkthrough steps 1–4 need a fresh session, because they depend on how the researcher's session loads configuration.
 - The skills have not yet run a full feature. F10 will be their first run.

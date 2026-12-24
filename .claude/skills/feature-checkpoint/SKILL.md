@@ -10,8 +10,8 @@ Follow `AGENTS.md` rules 5–7.
 ## Confirm approval
 
 1. Read the PR with `gh pr view <n> --comments` and `gh pr checks <n>`.
-2. Find the researcher's explicit final approval. It must be a statement such as "I approve FNN. Merge PR #n", posted as a PR comment by `sinsankio` or given directly in this conversation. A passing PR, a green CI run or approval of the design is not final approval. If there is no such statement, stop and ask for it.
-3. Quote the approval exactly and note where it was given.
+2. Find the researcher's explicit final approval in a PR comment, for example "I approve FNN. Merge PR #n". Ignore the PR body and description, which Claude writes. A passing PR, a green CI run or a design approval is not final approval. If no such comment exists, stop and ask for it.
+3. `gh` acts as `sinsankio`, the same account the researcher uses, so the comment's author does not prove who wrote it. Confirm that Claude did not post the comment. Quote the comment exactly and ask the researcher to confirm it in the conversation before merging. Never post approval-like text yourself.
 
 ## Merge
 
