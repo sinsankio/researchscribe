@@ -171,6 +171,10 @@ Screenshots: [both providers connected, Claude active](providers-connected-deskt
 - Physical phone and screen-reader testing were outside this verification.
 - When the data directory is under `/tmp`, Codex writes a harmless warning about helper binaries to `<data dir>/codex/app-server.log`.
 
+## Researcher verification before the pull request
+
+On 2026-12-24 the researcher checked F11 hands-on on three local servers: no providers available, the real Codex CLI with a temporary workspace, and stand-ins with fictional data. Afterwards the researcher wrote in the Claude Code conversation: "verified F11, push it and open the PR". This authorizes the pull request. It is not final approval to merge.
+
 ## Repeatable researcher walkthrough
 
 **Warning:** the F11 migration (schema 6) is one-way. Use temporary data directories, and don't point this branch at `~/.local/share/researchscribe` until F11 is merged.
