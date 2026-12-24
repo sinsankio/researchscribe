@@ -57,7 +57,7 @@ class ClaudeProvider:
                 return CheckResult("did_not_respond", "unreachable", version, kind)
             except anthropic.CredentialsError:
                 return CheckResult("signed_out", "sign_in_expired", version, kind)
-            except anthropic.APIError:
+            except anthropic.AnthropicError:
                 return CheckResult("did_not_respond", "service_error", version, kind)
             return CheckResult(
                 "connected", None, version, kind, None, len(models), DEFAULT_MODEL if DEFAULT_MODEL in models else None,

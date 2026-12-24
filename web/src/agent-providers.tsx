@@ -130,8 +130,9 @@ export function AgentProviders() {
   const [problem, setProblem] = useState('')
   const statusRefs = useRef<Partial<Record<Key, HTMLParagraphElement | null>>>({})
   const refocus = useRef<Key | undefined>(undefined)
+  const current = useRef<View | undefined>(undefined)
 
-  async function load(quiet = false) {
+  async function load(quiet = false, announce = false) {
     try {
       const response = await fetch(endpoint)
       if (!response.ok) {
@@ -139,7 +140,18 @@ export function AgentProviders() {
         return false
       }
       setEtag(response.headers.get('ETag') ?? '')
-      setView(await response.json())
+      const next: View = await response.json()
+      const before = current.current
+      if (announce && before) {
+        for (const provider of next.providers) {
+          const previous = before.providers.find(item => item.key === provider.key)
+          if (previous && previous.status !== provider.status) {
+            setMessage(`${provider.name}: ${statusLabels[provider.status]}.`)
+            refocus.current = provider.key
+          }
+        }
+      }
+      setView(next)
       setLoadError('')
       return true
     } catch {
@@ -153,9 +165,11 @@ export function AgentProviders() {
   const pending = view?.providers.some(provider => provider.status === 'sign_in_pending')
   useEffect(() => {
     if (!pending) return
-    const timer = setInterval(() => void load(true), 2000)
+    const timer = setInterval(() => void load(true, true), 2000)
     return () => clearInterval(timer)
   }, [pending])
+
+  useEffect(() => { current.current = view }, [view])
 
   useEffect(() => {
     const key = refocus.current
@@ -303,8 +317,8 @@ export function AgentProviders() {
             </p>}
             <div className="project-actions">
               {provider.status === 'sign_in_pending'
-                ? <button type="button" className="secondary" aria-disabled={Boolean(action)} onClick={() => void act(provider, 'cancel')}>Cancel sign-in</button>
-                : <button type="button" className="secondary" aria-disabled={Boolean(action)} onClick={() => void act(provider, 'check')}>{checkLabel}</button>}
+                ? <button key="cancel" type="button" className="secondary" aria-disabled={Boolean(action)} onClick={() => void act(provider, 'cancel')}>Cancel sign-in</button>
+                : <button key="check" type="button" className="secondary" aria-disabled={Boolean(action)} onClick={() => void act(provider, 'check')}>{checkLabel}</button>}
               {provider.key === 'codex' && provider.status === 'signed_out' &&
                 <button type="button" aria-disabled={Boolean(action)} onClick={() => void act(provider, 'login')}>Sign in with ChatGPT</button>}
               {provider.key === 'codex' && provider.status === 'connected' &&

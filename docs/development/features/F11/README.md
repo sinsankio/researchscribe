@@ -97,7 +97,7 @@ The live walkthrough uses the installed Codex CLI and your own Claude credential
 
 ## Decisions made during implementation
 
-- **Codex credentials are kept in a file, not the keyring.** The design said to use the OS keyring if the tested version supports it. Codex 0.179.0 accepts `cli_auth_credentials_store = "keyring"` or `"auto"`, but I could not confirm that its keyring entries are separate for each `CODEX_HOME`. If they are not, the dedicated profile could read or overwrite your personal Codex sign-in. ResearchScribe therefore writes `cli_auth_credentials_store = "file"`. The credentials stay inside `<data dir>/codex/home`, which only your account can read. Settings says so on the Codex card.
+- **Codex credentials are kept in a file, not the keyring.** The design said to use the OS keyring if the tested version supports it. Codex 0.179.0 accepts `cli_auth_credentials_store = "keyring"` or `"auto"`, but I could not confirm that its keyring entries are separate for each `CODEX_HOME`. The binary even contains the message "shared direct-keyring storage lacks cross-home coordination". It concerns MCP OAuth tokens, but it points the same way. If they are not, the dedicated profile could read or overwrite your personal Codex sign-in. ResearchScribe therefore writes `cli_auth_credentials_store = "file"`. The credentials stay inside `<data dir>/codex/home`, which only your account can read. Settings says so on the Codex card.
 - **"Version not tested" cannot be activated.** An untested Codex version is reported with its version number. ResearchScribe does not start its App Server, so it can't be made active until a tested version is installed.
 - **Sign-in opens through a link.** The ChatGPT sign-in page opens from a link on the card, not a pop-up, so the browser's pop-up blocker can't stop it. Only `https://` addresses are shown.
 - **Runtime states are not stored.** Checking, a pending sign-in and a lost connection exist only while ResearchScribe runs, layered over the last stored check. A restart ends a pending sign-in.
@@ -140,7 +140,7 @@ The 11 new Python checks cover:
 The two new Chrome tests cover:
 
 - **Desktop.**
-  - Check, ChatGPT sign-in through the link, and **Connected**. When the sign-in button leaves the page, focus moves to the card's status line.
+  - Check, ChatGPT sign-in through the link, and **Connected**. When the sign-in button leaves the page, focus moves to the card's status line. When the sign-in completes while **Cancel sign-in** has focus, the status region announces "Codex App Server: Connected." and focus moves to the status line.
   - Activating Codex, then Claude.
   - A stale second tab, which gets the reload prompt.
   - A killed Codex process, which shows **Connection lost** and then **Reconnect**.
@@ -158,7 +158,8 @@ In a Chrome walkthrough with the real Codex CLI 0.179.0 and a temporary workspac
 - **`~/.codex` isolation.**
   - The child process's environment held only the dedicated `CODEX_HOME`. It had 22 files open in the dedicated profile.
   - Its one open file under `~/.codex` was the Codex installation's own `bwrap` helper.
-  - `~/.codex` log and model-cache files did change during the walkthrough. Your Codex desktop app, VS Code extension and app-server daemon were running at the same time, and each writes there, so this check could not tell which process changed them.
+  - `~/.codex` log and model-cache files changed during the walkthrough. Your Codex desktop app, VS Code extension and app-server daemon were running at the same time and each writes there, so timestamps alone could not show which process made the change.
+  - To settle it, I traced a real check, sign-in start, cancel and sign-out with `strace -f`, covering file opens, creates, renames, links, unlinks, truncations and new directories in ResearchScribe and the Codex child. Of 3,844 traced calls, none touched `~/.codex` and 153 touched the dedicated profile.
 - **Layout fix.** The walkthrough showed the two cards cramped side by side inside the 640 px Settings column. They now stack.
 
 Screenshots: [both providers connected, Claude active](providers-connected-desktop.png) · [Codex sign-in pending](sign-in-pending-desktop.png) · [phone width, dark](providers-connected-phone-dark.png). Playwright captured them with the stand-in Codex CLI and a stand-in Claude API, so all values are fictional.
@@ -180,10 +181,10 @@ From the repository root on `feature/F11-codex-connection-management`, after `uv
 
    ```sh
    RESEARCHSCRIBE_DATA_DIR=$(mktemp -d) RESEARCHSCRIBE_CODEX_PATH=/nonexistent/codex HOME=$(mktemp -d) \
-     env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_PROFILE uv run researchscribe
+     env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_PROFILE ./.venv/bin/researchscribe --no-browser
    ```
 
-   Open **Settings** and check both providers. Expect Codex **Not installed** and Claude **Signed out** with guidance. Only **None** can be selected. Stop the server with Ctrl+C.
+   Open the printed link, then **Settings**, and check both providers. Expect Codex **Not installed** and Claude **Signed out** with guidance. Only **None** can be selected. Stop the server with Ctrl+C.
 
 2. **Codex.** Note the times on your personal sign-in first: `stat -c '%y %n' ~/.codex/auth.json ~/.codex/config.toml`. Then launch normally with a new data directory: `export RESEARCHSCRIBE_DATA_DIR=$(mktemp -d); uv run researchscribe`.
    - Check Codex. Expect **Signed out** and "0.179.0 · tested with this release".
