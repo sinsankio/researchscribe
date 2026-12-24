@@ -29,7 +29,7 @@ The agent-backed features in F27–F45 and F50–F57 call the active provider th
 | F08 | Workflow and approval management | [Approval management](features/F08/README.md) | Merged and verified |
 | F09 | Workflow and approval management | [Revision history](features/F09/README.md) | Merged and verified |
 | F10 | Workflow and approval management | [Activity and progress monitoring](features/F10/README.md) | Merged and verified |
-| F11 | Agent provider integration | [Agent provider connection management (Codex and Claude)](features/F11/README.md) | Awaiting design approval |
+| F11 | Agent provider integration | [Agent provider connection management (Codex and Claude)](features/F11/README.md) | Design approved · in implementation |
 | F12 | Agent provider integration | Execution restriction enforcement for each provider | Locked |
 | F13 | Agent provider integration | Conversational workspace through the active provider | Locked |
 | F14 | Agent provider integration | Provider-neutral agent task management | Locked |

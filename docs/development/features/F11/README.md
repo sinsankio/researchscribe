@@ -1,10 +1,14 @@
 # F11 · Agent provider connection management
 
-**Proposed for design approval.** F11 adds **Agent providers** to Settings. ResearchScribe can reach an agent through the **Codex App Server** or through **Claude**, and the researcher chooses which one is active. Only one provider is active at a time, and either can be connected and checked whenever it is needed.
+**Design approved.** F11 adds **Agent providers** to Settings. ResearchScribe can reach an agent through the **Codex App Server** or through **Claude**, and the researcher chooses which one is active. Only one provider is active at a time, and either can be connected and checked whenever it is needed.
 
 The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) defines the Codex client on pages 3 and 11: a stdio process, the `initialize` handshake, and account and model checks before any dispatch. On 2026-12-24 Sineth asked for Claude as a second provider. The plan's agent requirements now apply to both providers: checks before dispatch (page 11), the first-run diagnostic (page 16), the execution boundary (page 23) and recovery (page 48). The [roadmap](../../roadmap.md#agent-providers) records the decision.
 
 **What F11 does not do.** F11 connects, diagnoses and selects a provider only. It never starts a turn, sends a prompt or sends project material. **Agent analysis** stays **Unavailable** for both providers until F12 verifies their execution restrictions. Conversation, tasks and forms arrive in F13–F15, through the same provider interface.
+
+## Design approval
+
+On 2026-12-24 the researcher approved this design in the Claude Code conversation: "I approve the F11 design, go ahead". The approval covers the Anthropic Python SDK for the Claude provider, which was presented with the design as the recommended choice.
 
 ## Provider choice for Claude
 
