@@ -175,7 +175,7 @@ Screenshots: [both providers connected, Claude active](providers-connected-deskt
 
 **Warning:** the F11 migration (schema 6) is one-way. Use temporary data directories, and don't point this branch at `~/.local/share/researchscribe` until F11 is merged.
 
-From the repository root on `feature/F11-codex-connection-management`, after `uv sync --locked` and `npm --prefix web run build`:
+From the repository root on `feature/F11-agent-provider-connections`, after `uv sync --locked` and `npm --prefix web run build`:
 
 1. **No providers available.**
 
