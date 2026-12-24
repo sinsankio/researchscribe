@@ -52,4 +52,10 @@ The production build, twenty Python checks, and Chrome regression tests passed. 
 
 In a separate Chrome walkthrough I opened the fictional requirements brief, compared its saved revisions, and confirmed a selected comparison returned after refresh. [Revision history screenshot](history.png).
 
-Chrome viewport resizing covered a narrow layout. Physical phone and screen-reader testing were outside this verification. [PR #10](https://github.com/sinsankio/researchscribe/pull/10) is open for the final researcher walkthrough and approval.
+Chrome viewport resizing covered a narrow layout. Physical phone and screen-reader testing were outside this verification.
+
+## Merge checkpoint
+
+Sineth confirmed that the PR had merged and requested the next feature plan. GitHub confirmed [PR #10](https://github.com/sinsankio/researchscribe/pull/10) merged on 2026-12-24 at `605be6fd83a23f0d73506509b2bc0e1e6bac60a8`. All four GitHub checks passed. The conversation records the merge confirmation and request to proceed.
+
+Local main was fast-forwarded to the same two-parent merge commit. The production build, three foundation checks, seventeen integration checks, and ten live Chrome tests passed on the merged checkout.
