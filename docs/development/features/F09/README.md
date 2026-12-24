@@ -1,8 +1,8 @@
 # F09 · Revision history
 
-**Proposed for design approval.** F08 records a decision against the exact candidate you reviewed. F09 adds **Revision history** to that review, so you can open earlier candidates, see the feedback recorded on each one, and compare what changed before deciding on the current revision. Pages 10, 27, and 44 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) supply the version comparison, review history, and responsive design baseline.
+**Design approved.** Sineth accepted the F09 scope and revision-history design for implementation in the project conversation. F08 records a decision against the exact candidate you reviewed. F09 adds **Revision history** to that review, so you can open earlier candidates, see the feedback recorded on each one, and compare what changed before deciding on the current revision. Pages 10, 27, and 44 of the [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) supply the version comparison, review history, and responsive design baseline.
 
-## Proposed screen
+## Revision history screen
 
 Open **Revision history** from a review in **Approvals**. The history is scoped to that review and shows the same project, target, and phase. The example below is fictional.
 
@@ -27,7 +27,7 @@ The newest revision opens by default. Each entry shows its original decision if 
 
 The comparison marks added and removed preview lines and shows changes to the title and supporting inputs. It reports when the selected revisions have identical content. Use text labels as well as color, and wrap the comparison into a single readable column on phones. Approvals remain on the current-review page. **Back to review** takes you there.
 
-## Proposed integration contract
+## Integration contract
 
 | Surface | Behavior |
 | --- | --- |
@@ -46,4 +46,10 @@ The comparison marks added and removed preview lines and shows changes to the ti
 5. Verify a historical approval remains attached to its original revision after a new candidate appears. Complete a new decision from the current review and confirm the earlier record stays intact.
 6. At desktop and phone widths, navigate the list and comparison with the keyboard. Verify added and removed lines are understandable from text and long lines wrap.
 
-The implementation review will use clearly labeled sample candidates in an isolated workspace and record the read API tests and live browser walkthrough.
+## Verification record
+
+The production build, twenty Python checks, and Chrome regression tests passed. The history checks covered project ownership, saved decisions, missing revisions, comparison links, browser history, changed supporting inputs, identical snapshots, and a single-revision review.
+
+In a separate Chrome walkthrough I opened the fictional requirements brief, compared its saved revisions, and confirmed a selected comparison returned after refresh. [Revision history screenshot](history.png).
+
+Chrome viewport resizing covered a narrow layout. Physical phone and screen-reader testing were outside this verification. Final researcher acceptance is pending.

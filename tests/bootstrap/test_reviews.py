@@ -98,3 +98,27 @@ class ReviewsTests(unittest.TestCase):
         self.assertEqual(self.decide(sources, pending.headers["etag"], "unblocked").status_code, 201)
         with closing(sqlite3.connect(self.data / "workspace.sqlite3")) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM review_decisions").fetchone(), (3,))
+
+    def test_history_preserves_decisions_and_restricts_project_scope(self):
+        review = self.candidate(preview="Original preview")
+        history = f"{self.list_url}/{review}/revisions"
+        self.assertEqual(self.client.get(history).status_code, 401)
+        self.sign_in()
+        first_etag = self.detail(review).headers["etag"]
+        self.assertEqual(self.decide(review, first_etag, "first-approved").status_code, 201)
+        self.candidate(preview="Updated preview")
+        self.assertEqual(self.decide(review, first_etag, "stale").status_code, 412)
+        latest_etag = self.detail(review).headers["etag"]
+        self.assertEqual(self.decide(review, latest_etag, "second-feedback",
+                                     action="request_changes", feedback="Clarify the evidence.").status_code, 201)
+        self.candidate(preview="Third preview")
+        items = self.client.get(history).json()["revisions"]
+        self.assertEqual([item["revision"] for item in items], [3, 2, 1])
+        self.assertTrue(items[0]["current"])
+        self.assertEqual(items[1]["decision"]["feedback"], "Clarify the evidence.")
+        self.assertEqual(items[2]["decision"]["action"], "approve")
+        self.assertEqual(self.client.get(history + "/1").json()["preview"], "Original preview")
+        self.assertEqual(self.client.get(history + "/99").status_code, 404)
+        other = create_project(self.data, "other-history", "Other", "ongoing")["id"]
+        self.assertEqual(self.client.get(f"/v1/projects/{other}/reviews/{review}/revisions").status_code, 404)
+        self.assertEqual(self.client.get(f"/v1/projects/{other}/reviews/{review}/revisions/1").status_code, 404)

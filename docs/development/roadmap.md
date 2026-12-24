@@ -13,7 +13,7 @@ The researcher approved the ResearchScribe proposal and the feature-by-feature d
 | F06 | Workflow and approval management | [Workflow initialization](features/F06/README.md) | Merged and verified |
 | F07 | Workflow and approval management | [Phase management](features/F07/README.md) | Merged and verified |
 | F08 | Workflow and approval management | [Approval management](features/F08/README.md) | Merged and verified |
-| F09 | Workflow and approval management | [Revision history](features/F09/README.md) | Awaiting design approval |
+| F09 | Workflow and approval management | [Revision history](features/F09/README.md) | Awaiting researcher verification |
 | F10 | Workflow and approval management | Activity and progress monitoring | Locked |
 | F11 | Codex App Server integration | Codex connection management | Locked |
 | F12 | Codex App Server integration | Execution restriction enforcement | Locked |

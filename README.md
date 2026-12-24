@@ -41,3 +41,5 @@ From a project dashboard, select **Initialize workflow** to save the seven-phase
 Select **Phases** in project navigation or **View phases** on the initialized workflow to see the sequence, prerequisites, and what each phase covers. See the [F07 phase walkthrough](docs/development/features/F07/README.md).
 
 Open **Approvals** in a project to view submitted reviews and their decisions. Projects without submitted candidates show an empty inbox. See the [F08 sample workspace and walkthrough](docs/development/features/F08/README.md).
+
+Open **Revision history** from an approval to inspect earlier saved revisions and compare their review material. See the [F09 walkthrough](docs/development/features/F09/README.md).

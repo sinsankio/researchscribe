@@ -629,3 +629,82 @@ test('approvals record the reviewed revision and recover stale tabs and lost res
     await rm(storage, { recursive: true, force: true })
   }
 })
+
+test('revision history compares saved versions and retains decision history', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-history-test-'))
+  const sampleRoute = execFileSync('./.venv/bin/python',
+    ['tests/bootstrap/seed_review_workspace.py', storage],
+    { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' }).trim()
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.goto(link)
+    await page.goto(origin + sampleRoute)
+    await page.getByRole('link', { name: 'Revision history' }).click()
+    const historyUrl = page.url()
+    await expect(page.getByRole('heading', { name: 'Revision history' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Viewing revision 2' })).toBeVisible()
+    await expect(page.getByText('Earlier version of the fictional Orchard thesis brief.')).toBeVisible()
+    await expect(page.locator('.diff-added')).toContainText('Scope the thesis')
+    await expect(page.locator('.diff-removed')).toContainText('Earlier version')
+    await page.getByRole('link', { name: /Revision 1/ }).click()
+    await expect(page.getByRole('heading', { name: 'Viewing revision 1' })).toBeVisible()
+    await page.getByLabel('Compare with').selectOption('2')
+    await page.getByRole('button', { name: 'Compare revisions' }).click()
+    await expect(page).toHaveURL(/revision=1&compare=2/)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Changes from revision 2 to revision 1' })).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(/revision=1$/)
+    await page.goto(historyUrl + '?revision=999')
+    await expect(page.getByRole('alert')).toContainText('revision is unavailable')
+    await page.getByRole('link', { name: 'Back to review' }).click()
+    await page.getByRole('button', { name: 'Approve revision 2' }).click()
+    await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Revision history' }).click()
+    await expect(page.getByText('Approved', { exact: true })).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})
+
+test('revision comparison handles changed inputs, identical snapshots and a single revision', async ({ page }) => {
+  const storage = await mkdtemp(path.join(tmpdir(), 'rs-history-comparison-'))
+  const route = execFileSync('./.venv/bin/python',
+    ['tests/bootstrap/seed_review_workspace.py', storage],
+    { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' }).trim()
+  const projectId = route.split('/')[3]
+  execFileSync('./.venv/bin/python', ['-c', `
+import sys
+from pathlib import Path
+from app.domain.reviews import submit_candidate
+for _ in range(2):
+    submit_candidate(Path(sys.argv[1]), project_id=sys.argv[2], target_key="thesis", target_label="Thesis",
+                     phase_key="requirements", title="Requirements brief (sample)",
+                     preview="Identical sample preview", inputs=("Changed sample input",))
+`, storage, projectId], { cwd: path.resolve(__dirname, '../..') })
+  const application = start(storage)
+  try {
+    const link = await application.link()
+    const origin = new URL(link).origin
+    await page.goto(link)
+    await page.goto(origin + route + '/history')
+    await expect(page.getByText('No content changes between these revisions.')).toBeVisible()
+    await page.getByLabel('Compare with').selectOption('2')
+    await page.getByRole('button', { name: 'Compare revisions' }).click()
+    await expect(page.locator('.diff-added').filter({ hasText: 'Changed sample input' })).toBeVisible()
+    await expect(page.locator('.diff-removed').filter({ hasText: 'Fictional Orchard study brief' })).toBeVisible()
+    await page.getByRole('link', { name: 'Back to review' }).click()
+    await page.getByRole('link', { name: 'Back to approvals' }).click()
+    await page.getByRole('link', { name: /Paper brief/ }).click()
+    await page.getByRole('link', { name: 'Revision history' }).click()
+    await expect(page.getByText('Comparison is available when another revision is saved.')).toBeVisible()
+  } finally {
+    await application.stop()
+    await rm(storage, { recursive: true, force: true })
+  }
+})
