@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { ActivityPage } from './activity'
 import { ApprovalsPage } from './approvals'
 import { RevisionHistory } from './revision-history'
 import { PhasesPage } from './phases'
@@ -203,6 +204,7 @@ export function Projects({ children }: { children: ReactNode }) {
     if (route.section === 'phases') {
       return <PhasesPage key={current.id} id={current.id} home={route.home} phaseKey={route.phaseKey} />
     }
+    if (route.section === 'activity') return <ActivityPage key={current.id} id={current.id} home={route.home} />
     if (route.section === 'settings') return <SettingsPage settings={settings} />
     if (route.section === 'unavailable') return <div className="project-content">
       <h1 ref={heading} tabIndex={-1}>Section unavailable</h1>
