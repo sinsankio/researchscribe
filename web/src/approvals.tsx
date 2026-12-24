@@ -161,6 +161,7 @@ export function ApprovalsPage({ id, home, reviewId }: { id: string; home: string
     {detail && <>
       <p>{detail.target} · {detail.phase} · Revision {detail.revision}</p>
       <h2>{statusText[detail.status]}</h2>
+      <a className="project-back" href={base + '/' + encodeURIComponent(detail.id) + '/history'}>Revision history</a>
       <section aria-labelledby="review-material">
         <h2 id="review-material">Review material</h2>
         <p className="review-preview">{detail.preview}</p>

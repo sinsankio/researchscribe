@@ -114,3 +114,13 @@ button:disabled { opacity: .65; cursor: wait; }
 .approval-list li + li { margin-top: 8px; }
 .review-preview { white-space: pre-wrap; }
 #review-feedback { display: block; width: 100%; min-height: 112px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 6px; font: inherit; }
+
+.revision-list { padding-inline-start: 28px; }
+.revision-list a { display: inline-flex; align-items: center; min-height: 44px; color: var(--action); }
+.revision-list [aria-current="true"] { font-weight: 700; }
+.revision-diff > div { display: grid; grid-template-columns: 7rem minmax(0,1fr); gap: 8px; padding: 8px; border-bottom: 1px solid var(--border); }
+.revision-diff span, pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff-added { background: var(--selected); }
+.diff-removed { border-left: 3px solid var(--error); }
+select { min-height: 44px; font: inherit; max-width: 100%; }
+@media (max-width:759px) { .revision-diff > div { grid-template-columns: 1fr; } }
