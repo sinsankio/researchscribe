@@ -39,4 +39,4 @@ Run the browser suite only after the build. Install Chromium once with `npm --pr
 - The researcher may merge on GitHub. If the PR is already merged, verify and record the merge rather than running it again.
 - Never merge, push to main or rewrite shared history without the researcher's explicit final approval. `.claude/settings.json` asks before push, PR creation, merge and reset.
 - `gh` must act as `sinsankio`, the repository owner. Check with `gh auth status` before pushing.
-- F11–F15 keep the approved Codex App Server integration for the shipped research agent. Moving development to Claude Code does not change that scope.
+- The shipped research agent supports two providers, the Codex App Server and Claude, with one active at a time (Sineth's decision, 2026-12-24). See the roadmap's Agent providers section. Agent-backed features must work through both.

@@ -2,6 +2,20 @@
 
 The researcher approved the ResearchScribe proposal and the feature-by-feature development plan. F00 covers the repository foundation. F01–F63 follow in order. Each feature has its own branch, PR, design approval and final acceptance. Update the rows and linked feature records as decisions occur.
 
+## Agent providers
+
+On 2026-12-24 Sineth asked for a second source of intelligence. ResearchScribe will reach an agent through either the Codex App Server or Claude, with one provider active at a time. Every agent-backed feature must work through both.
+
+The approved technical plan remains the design baseline. Its Codex-specific requirements now apply to both providers: the handshake and checks before dispatch (page 11), the execution boundary (page 23) and the recovery behavior (page 48).
+
+The roadmap keeps its F00–F63 rows. F11–F15 now build a provider-neutral agent layer:
+
+- F11 connects and selects a provider.
+- F12 enforces the execution restrictions for each provider.
+- F13–F15 build on the shared interface.
+
+The agent-backed features in F27–F45 and F50–F57 call the active provider through that interface. Their acceptance includes a run with each provider, or a recorded reason why one provider was not exercised.
+
 | ID | Stage | Feature | Status |
 | --- | --- | --- | --- |
 | F00 | Infrastructure | [Repository and development infrastructure](features/F00/README.md) | Approved and merged |
@@ -15,11 +29,11 @@ The researcher approved the ResearchScribe proposal and the feature-by-feature d
 | F08 | Workflow and approval management | [Approval management](features/F08/README.md) | Merged and verified |
 | F09 | Workflow and approval management | [Revision history](features/F09/README.md) | Merged and verified |
 | F10 | Workflow and approval management | [Activity and progress monitoring](features/F10/README.md) | Merged and verified |
-| F11 | Codex App Server integration | [Codex connection management](features/F11/README.md) | Awaiting design approval |
-| F12 | Codex App Server integration | Execution restriction enforcement | Locked |
-| F13 | Codex App Server integration | Conversational workspace | Locked |
-| F14 | Codex App Server integration | Agent task management | Locked |
-| F15 | Codex App Server integration | Dynamic conversational forms | Locked |
+| F11 | Agent provider integration | [Agent provider connection management (Codex and Claude)](features/F11/README.md) | Awaiting design approval |
+| F12 | Agent provider integration | Execution restriction enforcement for each provider | Locked |
+| F13 | Agent provider integration | Conversational workspace through the active provider | Locked |
+| F14 | Agent provider integration | Provider-neutral agent task management | Locked |
+| F15 | Agent provider integration | Dynamic conversational forms | Locked |
 | F16 | Document requirements and configuration | Document target selection | Locked |
 | F17 | Document requirements and configuration | Research brief management | Locked |
 | F18 | Document requirements and configuration | Template ingestion | Locked |
