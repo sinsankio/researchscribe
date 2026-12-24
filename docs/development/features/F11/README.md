@@ -94,3 +94,122 @@ The rest of ResearchScribe works whatever the provider state.
 - **Coverage:** the method allowlist, declined server requests, timeouts, version mismatch, crash recovery, profile isolation, credential handling, active-provider rules and the stored fields.
 
 The live walkthrough uses the installed Codex CLI and your own Claude credentials. You sign in to both yourself, and I don't enter credentials.
+
+## Decisions made during implementation
+
+- **Codex credentials are kept in a file, not the keyring.** The design said to use the OS keyring if the tested version supports it. Codex 0.179.0 accepts `cli_auth_credentials_store = "keyring"` or `"auto"`, but I could not confirm that its keyring entries are separate for each `CODEX_HOME`. If they are not, the dedicated profile could read or overwrite your personal Codex sign-in. ResearchScribe therefore writes `cli_auth_credentials_store = "file"`. The credentials stay inside `<data dir>/codex/home`, which only your account can read. Settings says so on the Codex card.
+- **"Version not tested" cannot be activated.** An untested Codex version is reported with its version number. ResearchScribe does not start its App Server, so it can't be made active until a tested version is installed.
+- **Sign-in opens through a link.** The ChatGPT sign-in page opens from a link on the card, not a pop-up, so the browser's pop-up blocker can't stop it. Only `https://` addresses are shown.
+- **Runtime states are not stored.** Checking, a pending sign-in and a lost connection exist only while ResearchScribe runs, layered over the last stored check. A restart ends a pending sign-in.
+- **Profile settings are checked.** If Codex reports that it rejected the generated profile settings, the check fails with **Did not respond** instead of running on defaults.
+
+## Verification record
+
+The production build passed, along with 4 repository checks, 33 Python checks and 14 Chrome tests. None of them reach the network: a scripted stand-in replaces the Codex CLI, and a local stand-in server replaces the Claude API.
+
+The 11 new Python checks cover:
+
+- **Session and origin.** Every endpoint needs the local session. Writes need the local Origin. An unknown provider returns 404. Opening Settings starts no Codex process.
+- **Codex profile and protocol.**
+  - The child process runs in `<data dir>/codex/work` with `HOME` and `CODEX_HOME` set to the dedicated profile, and only `PATH`, `HOME`, `CODEX_HOME` and `LANG` passed through.
+  - The profile folders are owner-only, and `config.toml` selects file credentials.
+  - The client sends `initialize`, then `initialized`, and nothing outside the allowlist. A model list spread over two pages is counted in full.
+  - Sending `command/exec` or `thread/start` is refused before anything is written.
+- **Declined server requests.** An approval request from the server gets a JSON-RPC error, and the check still completes.
+- **Sign-in.**
+  - A completed ChatGPT sign-in shows **Connected** with the plan. The stand-in's email address and user ID never reach storage or the API.
+  - The sign-in survives a restart through the dedicated profile. Sign-out returns to **Signed out**.
+  - Cancel works, and a wrong sign-in ID returns 404. A failed sign-in is reported, and the provider can't be activated.
+- **Codex failures.**
+  - A stalled request times out, and the process is stopped.
+  - A crash during a check, and a process killed between checks, both show **Connection lost**. The next check reconnects.
+  - Rejected profile settings, an untested version (0.180.0) and a missing CLI are each reported. A missing CLI also refuses sign-in.
+- **Shutdown.** Stopping the app stops the Codex child.
+- **Claude.**
+  - With no credentials, no HTTP request is made.
+  - An API key, read from `ANTHROPIC_API_KEY`, is sent as `x-api-key`. An auth token, read from `ANTHROPIC_AUTH_TOKEN`, is sent as a bearer token.
+  - A missing `ANTHROPIC_PROFILE` is reported without exposing paths.
+  - The check reports the model count and whether `claude-opus-5-5` is listed.
+  - 401, 403, 429, 529 and an unreachable service each map to their own status.
+  - No Messages request is ever sent, and the key never reaches storage or the API.
+- **Active provider.**
+  - Saving needs `If-Match`. A stale revision returns 412, and a provider whose check did not succeed returns 409.
+  - The choice survives a restart. A provider that later fails stays selected and is reported as unavailable.
+- **Upgrade.** A schema 5 workspace upgrades to 6 and keeps its projects.
+
+The two new Chrome tests cover:
+
+- **Desktop.**
+  - Check, ChatGPT sign-in through the link, and **Connected**. When the sign-in button leaves the page, focus moves to the card's status line.
+  - Activating Codex, then Claude.
+  - A stale second tab, which gets the reload prompt.
+  - A killed Codex process, which shows **Connection lost** and then **Reconnect**.
+  - A restart that keeps the choice.
+  - Claude credentials rejected later, while Claude stays the active provider and is reported as unavailable.
+- **Phone width, keyboard only.** With no Codex CLI and no Claude credentials, both cards explain what to do. Focus stays on the button that was used, only **None** can be selected, the cards stack and nothing scrolls sideways.
+
+The existing Settings test now targets the settings form's own status and alerts, because the page has a second status region.
+
+In a Chrome walkthrough with the real Codex CLI 0.179.0 and a temporary workspace:
+
+- **Codex check.** **Signed out** in the dedicated profile, "0.179.0 · tested with this release", and 12 models with the default "GPT-6.3-Astra".
+- **Claude check.** **Signed out** with the `ant auth login` guidance. This machine has no Anthropic credentials and no `ant` CLI.
+- **Sign-in.** **Sign in with ChatGPT** showed **Sign-in pending** and a link to `auth.openai.com/oauth/authorize`. I did not open it. **Cancel sign-in** returned to **Signed out**.
+- **`~/.codex` isolation.**
+  - The child process's environment held only the dedicated `CODEX_HOME`. It had 22 files open in the dedicated profile.
+  - Its one open file under `~/.codex` was the Codex installation's own `bwrap` helper.
+  - `~/.codex` log and model-cache files did change during the walkthrough. Your Codex desktop app, VS Code extension and app-server daemon were running at the same time, and each writes there, so this check could not tell which process changed them.
+- **Layout fix.** The walkthrough showed the two cards cramped side by side inside the 640 px Settings column. They now stack.
+
+Screenshots: [both providers connected, Claude active](providers-connected-desktop.png) · [Codex sign-in pending](sign-in-pending-desktop.png) · [phone width, dark](providers-connected-phone-dark.png). Playwright captured them with the stand-in Codex CLI and a stand-in Claude API, so all values are fictional.
+
+**Coverage limits:**
+- I did not complete a real ChatGPT or Claude sign-in. That needs your own accounts, so steps 2 and 3 of the walkthrough are yours.
+- A real Claude API check (Console credentials, model list) has not run on this machine.
+- Codex's real behavior after a sign-in, and its credential file in the dedicated profile, are verified only through the stand-in.
+- Physical phone and screen-reader testing were outside this verification.
+- When the data directory is under `/tmp`, Codex writes a harmless warning about helper binaries to `<data dir>/codex/app-server.log`.
+
+## Repeatable researcher walkthrough
+
+**Warning:** the F11 migration (schema 6) is one-way. Use temporary data directories, and don't point this branch at `~/.local/share/researchscribe` until F11 is merged.
+
+From the repository root on `feature/F11-codex-connection-management`, after `uv sync --locked` and `npm --prefix web run build`:
+
+1. **No providers available.**
+
+   ```sh
+   RESEARCHSCRIBE_DATA_DIR=$(mktemp -d) RESEARCHSCRIBE_CODEX_PATH=/nonexistent/codex HOME=$(mktemp -d) \
+     env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_PROFILE uv run researchscribe
+   ```
+
+   Open **Settings** and check both providers. Expect Codex **Not installed** and Claude **Signed out** with guidance. Only **None** can be selected. Stop the server with Ctrl+C.
+
+2. **Codex.** Note the times on your personal sign-in first: `stat -c '%y %n' ~/.codex/auth.json ~/.codex/config.toml`. Then launch normally with a new data directory: `export RESEARCHSCRIBE_DATA_DIR=$(mktemp -d); uv run researchscribe`.
+   - Check Codex. Expect **Signed out** and "0.179.0 · tested with this release".
+   - Select **Sign in with ChatGPT**, then open the link and sign in yourself. The card turns **Connected** and shows your plan.
+   - Run the same `stat` again. Both times should be unchanged.
+   - Start a second sign-in after **Sign out**, then **Cancel sign-in**.
+
+3. **Claude.**
+   - **Install `ant`.** It is not installed on this machine. The Linux command is at https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. It uses `sudo`, so run it in your own terminal.
+   - **Sign in.** Run `ant auth login` in your own terminal and approve in the browser tab it opens. Don't paste codes or keys into the Claude Code chat. Alternatively, export `ANTHROPIC_API_KEY` and relaunch ResearchScribe.
+   - **Before you sign in:** if Claude Code warns that its own `/login` is about to expire or has ended, run `/login` first. Otherwise Claude Code can switch to this Console sign-in without asking and bill that organization.
+   - **Check Claude.** Expect **Connected**, the credential kind, the model count and whether `claude-opus-5-5` is listed. The check is free; it only lists models.
+   - **Remove the credential.** Run `ant auth logout`, or unset the key and relaunch. Check again and expect **Signed out**.
+
+4. **Switching.** Make Codex active, then Claude, then **None**. Reload and restart in between; the choice is kept. A provider whose check failed can't be selected. Open Settings in a second tab, change the provider in the first, then choose in the second. Expect "Agent provider settings changed in another tab" and **Load current settings**.
+
+5. **Recovery.** With Codex checked and Settings open, stop ResearchScribe's own Codex child without touching your personal Codex processes:
+
+   ```sh
+   for p in $(pgrep -f 'app-server --listen stdio://'); do
+     tr '\0' '\n' < /proc/$p/environ | grep -qx "CODEX_HOME=$RESEARCHSCRIBE_DATA_DIR/codex/home" && kill $p
+   done
+   ```
+
+   Reload Settings. Expect **Connection lost**, then select **Reconnect**. Restart ResearchScribe and check Codex. The sign-in from step 2 is still there in the dedicated profile, and the active provider is restored.
+
+6. **Keyboard and layout.** At desktop width and at about 390 px, use Tab and Enter for every action. Each status reads clearly as text. Focus stays on the button you used, or moves to the card's status line when that button disappears.
+
+Delete the temporary data directories afterwards. Step 2 leaves your ChatGPT credentials in `<data dir>/codex/home`.
