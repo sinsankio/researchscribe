@@ -58,7 +58,7 @@ The implementation review will include transaction, replay and browser checks, p
 
 The production build passed, along with four repository checks, twenty-two Python checks and twelve Chrome regression tests. Five Python checks are new:
 
-- **Upgrade.** A simulated F09 upgrade keeps the existing settings, workflow, reviews and original decision times. It starts the timeline with one recording-start entry.
+- **Upgrade.** An upgrade keeps the existing settings, workflow, reviews and original decision times. It starts the timeline with one recording-start entry.
 - **One entry per change.** Project creation, workflow initialization, candidate submission, approval and change requests each add exactly one entry, scoped to the project. Replaying a create, an initialization or a lost decision response adds none. Feedback text stays out of the event payload.
 - **Rollback.** When the event write fails, the project or decision is not saved either.
 - **Paging and replay.** Pages of twenty run newest first, with a cursor for the next older page. Replay after a cursor returns exactly the missing events. An out-of-range or malformed cursor returns a reset instruction.
@@ -67,10 +67,17 @@ The production build passed, along with four repository checks, twenty-two Pytho
 The two new Chrome tests cover:
 
 - A decision in a second tab, which updates the timeline and review counts in the first.
-- A dropped stream and blocked retries, ending in **Connection unavailable**, while new entries are written in the meantime. **Reconnect**, operated from the keyboard, restored every missed entry once, in order.
+- Links from each entry:
+  - An earlier submission opens its own saved revision.
+  - The newest submission opens the current review.
+  - An approval opens its revision in Revision history.
+- A dropped stream and blocked retries, ending in **Connection unavailable**, while new entries are written in the meantime. Pressing **Reconnect** with the keyboard moves focus to the connection status and restores every missed entry once, in order.
 - A client reset, which reloads the timeline.
 - An expired session during a reconnect, which shows relaunch guidance.
-- Loading older entries from the keyboard at phone width. Focus moves to the first loaded entry.
+- Three pages of older entries at phone width, loaded from the keyboard:
+  - Focus stays on **Load older activity** between pages.
+  - Focus moves to the first loaded entry once the last page arrives.
+  - A new entry arriving live leaves the reading position and the focused entry unchanged.
 - Switching projects, after which the stream follows the selected project.
 
 A separate check confirmed that the server stops polling within two seconds after the browser disconnects. Shutdown waits at most one second for open streams.
@@ -81,11 +88,49 @@ In a Chrome walkthrough with the fictional sample workspace:
 - I approved the sample requirements brief in a second tab. The first tab added the approval entry while it stayed open. Its summary changed to two awaiting and none waiting on a prerequisite, because the approval satisfied the source-scope prerequisite.
 - **Open history** opened revision 2 with its saved approval.
 
-Screenshots: [desktop](activity.png) · [phone width](activity-phone.png) · [simulated F09 upgrade](activity-upgrade.png). Playwright captured the screenshots.
+I also ran a real upgrade:
+
+- I seeded a fictional workspace with the merged F09 code (`605be6f`) and approved one review with that code. Then I launched this branch on the same directory.
+- The schema moved from version 4 to 5.
+- The approval kept its exact F09 decision time.
+- The summary showed two reviews awaiting a decision, both ready.
+- The timeline began with **Activity recording began with this upgrade**.
+
+Screenshots: [desktop](activity.png) · [phone width](activity-phone.png) · [F09 workspace after upgrade](activity-upgrade.png). Playwright captured the screenshots.
 
 **Coverage limits:**
 - Chrome could not shrink its window in this desktop session, so phone width was checked by the 390 px Playwright test and screenshot, not in the live walkthrough.
 - Physical phone and screen-reader testing were outside this verification.
 - In a background tab, Chrome can delay the summary refresh by about a second. The timeline entry itself arrives immediately.
-- The upgrade was simulated by removing the event table from a fictional workspace, not by running the F09 release.
 - The page title still reads "ResearchScribe · Project home" on every screen. This has been the case since F01 and is outside F10.
+- The `kind` column has a fixed list of allowed values. F14's task events will need a table rebuild in a later migration.
+
+## Repeatable researcher walkthrough
+
+**Warning:** the F10 migration is one-way. F09 refuses a workspace that F10 has opened. Use temporary directories only, and don't point this branch at `~/.local/share/researchscribe` until F10 is merged.
+
+From the repository root on `feature/F10-activity-monitoring`, after `npm --prefix web run build`:
+
+```sh
+# Steps 2–6: fictional sample workspace
+export RESEARCHSCRIBE_DATA_DIR=$(mktemp -d)
+uv run python tests/bootstrap/seed_review_workspace.py "$RESEARCHSCRIBE_DATA_DIR"   # prints the sample review route
+uv run researchscribe
+```
+
+Open `#/projects/<project id>/activity` from the printed route, then follow acceptance steps 2–6 above. To see a stream reset, open `/v1/projects/<project id>/events?after=999` in the same browser. It returns `event: reset`.
+
+Step 4 asks for a lost decision response. Reproducing one by hand requires DevTools request blocking: block `*/decisions` after the request is sent. The automated tests cover this, so the manual check is optional.
+
+For step 1, upgrade a real F09 workspace:
+
+```sh
+REPO=$PWD
+git worktree add --detach /tmp/rs-f09 605be6f
+export RESEARCHSCRIBE_DATA_DIR=$(mktemp -d)
+(cd /tmp/rs-f09 && PYTHONPATH=/tmp/rs-f09 "$REPO/.venv/bin/python" tests/bootstrap/seed_review_workspace.py "$RESEARCHSCRIBE_DATA_DIR")
+uv run researchscribe        # this branch, on the F09 workspace
+git worktree remove /tmp/rs-f09
+```
+
+`PYTHONPATH` makes the worktree's F09 code load instead of the editable install. Open Activity for the sample project and compare the summary with Approvals.
