@@ -138,3 +138,4 @@ select { min-height: 44px; font: inherit; max-width: 100%; }
 .activity-list .project-back { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width:759px) { .activity-list li { grid-template-columns: 1fr; } }
+.activity-page [aria-disabled="true"] { opacity: .65; cursor: wait; }

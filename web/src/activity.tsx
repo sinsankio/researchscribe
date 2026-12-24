@@ -80,12 +80,15 @@ export function ActivityPage({ id, home }: { id: string; home: string }) {
   const [announcement, setAnnouncement] = useState('')
   const [focusSequence, setFocusSequence] = useState<number>()
   const list = useRef<HTMLOListElement>(null)
+  const statusLine = useRef<HTMLParagraphElement>(null)
 
-  function link(event: ActivityEvent) {
+  function link(event: ActivityEvent, latestSubmission: boolean) {
     const review = event.review_id && `${home}/approvals/${encodeURIComponent(event.review_id)}`
     if (review && (event.kind === 'review_approved' || event.kind === 'changes_requested'))
       return [`${review}/history?revision=${event.revision}`, 'Open history'] as const
-    if (review && event.kind === 'candidate_submitted') return [review, 'Open review'] as const
+    // Only the newest submission is the review's current revision; earlier ones open their saved revision.
+    if (review && event.kind === 'candidate_submitted')
+      return latestSubmission ? [review, 'Open review'] as const : [`${review}/history?revision=${event.revision}`, 'Open revision'] as const
     if (event.kind === 'workflow_initialized') return [`${home}/phases`, 'Open phases'] as const
     return undefined
   }
@@ -224,14 +227,16 @@ export function ActivityPage({ id, home }: { id: string; home: string }) {
   function reconnect() {
     attempts.current = 0
     setConnection('reconnecting')
+    statusLine.current?.focus()  // The button leaves the page once reconnecting starts.
     connect()
   }
 
   const initialized = snapshot?.workflow.state === 'initialized'
+  const submitted = new Set<string>()  // Events are newest first, so the first submission seen per review is its latest.
   return <div className="project-content activity-page">
     <div className="activity-heading">
       <h1 ref={heading} tabIndex={-1}>Activity</h1>
-      {!loadError && !loading && <p className={'activity-connection activity-' + connection} role="status">{connectionText[connection]}</p>}
+      {!loadError && !loading && <p ref={statusLine} tabIndex={-1} className={'activity-connection activity-' + connection} role="status">{connectionText[connection]}</p>}
     </div>
     {loading && <p role="status">Loading activity…</p>}
     {loadError && <div>
@@ -259,7 +264,9 @@ export function ActivityPage({ id, home }: { id: string; home: string }) {
       {stale && <p className="activity-muted">Showing the last loaded activity. It will refresh when the connection returns.</p>}
       <ol className="activity-list" ref={list} aria-busy={stale}>
         {events.map(event => {
-          const action = link(event)
+          const latest = event.kind === 'candidate_submitted' && !submitted.has(event.review_id!)
+          if (event.kind === 'candidate_submitted') submitted.add(event.review_id!)
+          const action = link(event, latest)
           return <li key={event.sequence} data-sequence={event.sequence} tabIndex={-1}>
             <time dateTime={event.occurred_at}>{when(event.occurred_at)}</time>
             <span>{event.summary}</span>
@@ -268,7 +275,7 @@ export function ActivityPage({ id, home }: { id: string; home: string }) {
         })}
       </ol>
       {olderError && <p className="project-error" role="alert">{olderError}</p>}
-      {nextBefore !== null && <button className="secondary" disabled={olderLoading} onClick={() => void loadOlder()}>
+      {nextBefore !== null && <button className="secondary" aria-disabled={olderLoading} onClick={() => void loadOlder()}>
         {olderLoading ? 'Loading older activity…' : 'Load older activity'}</button>}
     </section>}
     <p className="visually-hidden" aria-live="polite">{announcement}</p>
