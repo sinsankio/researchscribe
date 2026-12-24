@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.api.activity import activity_routes
 from app.api.projects import project_routes
 from app.api.reviews import review_routes
 from app.api.settings import settings_routes
@@ -67,6 +68,7 @@ def create_app(port: int, assets: Path, directory: Path, launch_token: str):
     api.include_router(settings_routes(directory, require_session))
     api.include_router(workflow_routes(directory, require_session))
     api.include_router(review_routes(directory, require_session))
+    api.include_router(activity_routes(directory, require_session))
     api.mount("/", StaticFiles(directory=assets, html=True))
     return api
 

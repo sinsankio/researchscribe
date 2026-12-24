@@ -6,6 +6,7 @@ import sqlite3
 from uuid import uuid4
 
 from app.domain import workflows
+from app.domain.activity import record_event
 from app.domain.storage import workspace_database
 
 
@@ -183,6 +184,8 @@ def submit_candidate(
             INSERT INTO review_candidates (id, review_id, revision, title, preview, inputs)
             VALUES (?, ?, ?, ?, ?, ?)
         """, (str(uuid4()), review_id, revision, title, preview, json.dumps(inputs)))
+        record_event(db, project_id, "candidate_submitted", f"{title} · {target_label} · Revision {revision} submitted",
+                     target=target_label, review_id=review_id, revision=revision)
         return review_id
 
 
@@ -220,4 +223,11 @@ def record_decision(
             )
         """, {**decision, "candidate_id": row["candidate_id"], "request_key": request_key,
               "request_digest": request_digest})
+        approved = action == "approve"
+        record_event(
+            db, row["project_id"], "review_approved" if approved else "changes_requested",
+            f'{row["title"]} · {row["target_label"]} · Revision {row["revision"]} '
+            + ("approved" if approved else "changes requested"),
+            target=row["target_label"], review_id=row["id"], revision=row["revision"],
+        )
         return {"revision": row["revision"], "decision": decision}

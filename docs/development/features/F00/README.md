@@ -74,3 +74,11 @@ The researcher's personal setup lives outside Git. It is a global `~/.claude/CLA
 - Walkthrough step 2 targets PR #11 itself. Deny that prompt.
 - Walkthrough steps 1–4 need a fresh session, because they depend on how the researcher's session loads configuration.
 - The skills have not yet run a full feature. F10 will be their first run.
+
+### Merge checkpoint
+
+Sineth gave final approval in the Claude Code conversation on 2026-12-24: “I approved F00 on PR #11, merge it.” When I read the PR, it had no comments or reviews, so that statement is the approval reference. GitHub shows that `sinsankio` merged [PR #11](https://github.com/sinsankio/researchscribe/pull/11) on 2026-12-24 at 08:48:59 UTC as `02f38771933b70c9a88860f07a110cfe3d438096`. This is a two-parent merge commit of main `605be6f` and the branch head `57f6a29`. Claude did not run the merge. All four GitHub checks passed on the final head.
+
+Local main was fast-forwarded to the same commit and matched origin/main. The production build, four repository checks, seventeen bootstrap checks and ten Chrome regression tests passed on the merged checkout. `feature/F10-activity-monitoring` was then rebased onto it, and F10's design approval is the first feature to run through the Claude loop.
+
+Future final approvals should be PR comments, as the integration contract above describes.

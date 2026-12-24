@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from app.domain.activity import record_event
 from app.domain.storage import workspace_database
 
 
@@ -32,6 +33,7 @@ def create_project(directory: Path, key: str, name: str, entry_mode: str):
             INSERT INTO projects (id, name, entry_mode, created_at, request_key)
             VALUES (:id, :name, :entry_mode, :created_at, :request_key)
         """, {**project, "request_key": key})
+        record_event(db, project["id"], "project_created", "Project created")
         return project
 
 
