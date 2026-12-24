@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlite3
 
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def migrate(db: sqlite3.Connection, version: int):
@@ -92,6 +92,30 @@ def migrate(db: sqlite3.Connection, version: int):
             INSERT INTO project_events (project_id, sequence, kind, occurred_at, summary)
             SELECT id, 1, 'recording_started', ?, 'Activity recording began with this upgrade' FROM projects
         """, (datetime.now(timezone.utc).isoformat(),))
+    if version < 6:
+        db.execute("""
+            CREATE TABLE agent_settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                active_provider TEXT CHECK (active_provider IN ('codex', 'claude')),
+                revision INTEGER NOT NULL
+            )
+        """)
+        db.execute("INSERT INTO agent_settings VALUES (1, NULL, 1)")
+        db.execute("""
+            CREATE TABLE agent_provider_checks (
+                provider TEXT PRIMARY KEY NOT NULL CHECK (provider IN ('codex', 'claude')),
+                status TEXT NOT NULL CHECK (status IN (
+                    'connected', 'signed_out', 'not_installed', 'version_not_tested', 'did_not_respond', 'connection_lost'
+                )),
+                problem TEXT,
+                version TEXT,
+                account_kind TEXT,
+                plan TEXT,
+                model_count INTEGER,
+                default_model TEXT,
+                checked_at TEXT NOT NULL
+            )
+        """)
     if version < SCHEMA_VERSION:
         db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 

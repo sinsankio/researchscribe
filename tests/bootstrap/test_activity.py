@@ -52,6 +52,8 @@ class ActivityTests(unittest.TestCase):
         decided = record_decision(self.data, review_id=approved, expected=etag, request_key="k",
                                   action="approve", feedback="")["decision"]
         with closing(sqlite3.connect(self.data / "workspace.sqlite3")) as db, db:
+            db.execute("DROP TABLE agent_provider_checks")
+            db.execute("DROP TABLE agent_settings")
             db.execute("DROP TABLE project_events")
             db.execute("PRAGMA user_version = 4")
 

@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 import secrets
 import sqlite3
@@ -8,15 +9,27 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.activity import activity_routes
+from app.api.agents import agent_routes
 from app.api.projects import project_routes
 from app.api.reviews import review_routes
 from app.api.settings import settings_routes
 from app.api.workflows import workflow_routes
+from app.domain.agents import AgentService
 from app.domain.storage import workspace_database
 
 
 def create_app(port: int, assets: Path, directory: Path, launch_token: str):
-    api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    agents = AgentService(directory)
+
+    @asynccontextmanager
+    async def lifespan(_):
+        try:
+            yield
+        finally:
+            agents.close()
+
+    api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    api.state.agents = agents
     session = secrets.token_urlsafe(32)
     origin = f"http://127.0.0.1:{port}"
     api.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
@@ -69,6 +82,7 @@ def create_app(port: int, assets: Path, directory: Path, launch_token: str):
     api.include_router(workflow_routes(directory, require_session))
     api.include_router(review_routes(directory, require_session))
     api.include_router(activity_routes(directory, require_session))
+    api.include_router(agent_routes(agents, require_session))
     api.mount("/", StaticFiles(directory=assets, html=True))
     return api
 
