@@ -53,3 +53,39 @@ The event log starts with the F10 migration. Existing projects keep their saved 
 6. At desktop and phone widths, use the keyboard to load more entries, open a referenced review and reconnect. Verify status is understandable in text and new events preserve focus and reading position.
 
 The implementation review will include transaction, replay and browser checks, plus a live walkthrough using fictional project activity.
+
+## Verification record
+
+The production build passed, along with four repository checks, twenty-two Python checks and twelve Chrome regression tests. Five Python checks are new:
+
+- **Upgrade.** A simulated F09 upgrade keeps the existing settings, workflow, reviews and original decision times. It starts the timeline with one recording-start entry.
+- **One entry per change.** Project creation, workflow initialization, candidate submission, approval and change requests each add exactly one entry, scoped to the project. Replaying a create, an initialization or a lost decision response adds none. Feedback text stays out of the event payload.
+- **Rollback.** When the event write fails, the project or decision is not saved either.
+- **Paging and replay.** Pages of twenty run newest first, with a cursor for the next older page. Replay after a cursor returns exactly the missing events. An out-of-range or malformed cursor returns a reset instruction.
+- **Session and project scope.** Each endpoint needs the local session and returns 404 for a project that doesn't exist.
+
+The two new Chrome tests cover:
+
+- A decision in a second tab, which updates the timeline and review counts in the first.
+- A dropped stream and blocked retries, ending in **Connection unavailable**, while new entries are written in the meantime. **Reconnect**, operated from the keyboard, restored every missed entry once, in order.
+- A client reset, which reloads the timeline.
+- An expired session during a reconnect, which shows relaunch guidance.
+- Loading older entries from the keyboard at phone width. Focus moves to the first loaded entry.
+- Switching projects, after which the stream follows the selected project.
+
+A separate check confirmed that the server stops polling within two seconds after the browser disconnects. Shutdown waits at most one second for open streams.
+
+In a Chrome walkthrough with the fictional sample workspace:
+
+- I opened Activity. It showed **Live**, three reviews awaiting a decision (two ready, one waiting on a prerequisite), and six entries, newest first.
+- I approved the sample requirements brief in a second tab. The first tab added the approval entry while it stayed open. Its summary changed to two awaiting and none waiting on a prerequisite, because the approval satisfied the source-scope prerequisite.
+- **Open history** opened revision 2 with its saved approval.
+
+Screenshots: [desktop](activity.png) · [phone width](activity-phone.png) · [simulated F09 upgrade](activity-upgrade.png). Playwright captured the screenshots.
+
+**Coverage limits:**
+- Chrome could not shrink its window in this desktop session, so phone width was checked by the 390 px Playwright test and screenshot, not in the live walkthrough.
+- Physical phone and screen-reader testing were outside this verification.
+- In a background tab, Chrome can delay the summary refresh by about a second. The timeline entry itself arrives immediately.
+- The upgrade was simulated by removing the event table from a fictional workspace, not by running the F09 release.
+- The page title still reads "ResearchScribe · Project home" on every screen. This has been the case since F01 and is outside F10.

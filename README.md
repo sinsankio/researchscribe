@@ -44,3 +44,5 @@ Select **Phases** in project navigation or **View phases** on the initialized wo
 Open **Approvals** in a project to view submitted reviews and their decisions. Projects without submitted candidates show an empty inbox. See the [F08 sample workspace and walkthrough](docs/development/features/F08/README.md).
 
 Open **Revision history** from an approval to inspect earlier saved revisions and compare their review material. See the [F09 walkthrough](docs/development/features/F09/README.md).
+
+Open **Activity** in a project to see its status summary and a timeline of saved changes, newest first. The timeline updates while the view is open and reconnects after an interruption. **Load older activity** pages back through earlier entries. Projects saved before this upgrade begin with **Activity recording began with this upgrade**. See the [F10 walkthrough](docs/development/features/F10/README.md).
