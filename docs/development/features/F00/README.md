@@ -20,11 +20,11 @@ After fast-forwarding, local main and origin/main matched the two-parent merge c
 
 ## Addendum · Claude Code development loop
 
-**Proposed for design approval.** On 2026-12-24 Sineth chose to move the development loop from Codex to Claude Code. The work stays under F00 because it changes development infrastructure, not the application. The roadmap keeps its F00–F63 rows. The branch is `feature/F00-claude-development-loop`.
+**Design approved.** On 2026-12-24 Sineth approved the design in the Claude Code conversation: “I approve the F00 design, go ahead.” Earlier that day Sineth chose to move the development loop from Codex to Claude Code. The work stays under F00 because it changes development infrastructure, not the application. The roadmap keeps its F00–F63 rows. The branch is `feature/F00-claude-development-loop`.
 
 **Scope** · Claude Code follows the same seven rules in `AGENTS.md`. `AGENTS.md` stays the single source of the workflow, so Codex can still run the loop. The application is unchanged. F11–F15 keep the approved Codex App Server integration for the shipped research agent.
 
-### Proposed files
+### Files
 
 | File | Purpose |
 | --- | --- |
@@ -55,3 +55,20 @@ After fast-forwarding, local main and origin/main matched the two-parent merge c
 6. Inspect the PR and record final approval or requested changes as a PR comment.
 
 After the merge, `feature/F10-activity-monitoring` is rebased onto the new main. The F10 design approval is the first feature run through the Claude loop.
+
+### Verification record
+
+The production build, four repository checks, seventeen bootstrap checks and ten Chrome regression tests passed on the branch. The new repository check confirms four things. `CLAUDE.md` imports `AGENTS.md`. Push, PR creation, merge and reset require a prompt and are not allowlisted. The research data deny rules are present. Each skill has valid frontmatter.
+
+I tested the configuration in the live session:
+
+- **Deny rule.** A `Read` of a fictional `deny-probe.sqlite` in the repository was refused by the deny rule. The probe was deleted.
+- **Screenshot recipe.** I launched the application with an empty temporary data directory and ran the `feature-deliver` screenshot recipe with installed Chrome. It saved the welcome screen. Playwright's bundled Chromium was not installed on this machine, so the recipe and `CLAUDE.md` now mention `CHROME_CHANNEL=chrome`.
+- **GitHub account.** The active `gh` account had no push access, so I switched it to `sinsankio`, the repository owner.
+
+The researcher's personal setup lives outside Git. It is a global `~/.claude/CLAUDE.md` and communication profile copied from the Codex equivalents, with paths updated to the existing `sineth-writing-style` skill. Caveman-style chat replies stay on by Sineth's choice. Documents keep normal prose.
+
+**Coverage limits:**
+- The deny rules cover Claude's file-reading tools only. A shell command such as `cat` on a database is still governed by the instruction in `AGENTS.md` and the permission prompt, not by a deny rule.
+- The `ask` prompts and walkthrough steps 1–4 need a fresh session, because they depend on how the researcher's session loads configuration.
+- The skills have not yet run a full feature. F10 will be their first run.

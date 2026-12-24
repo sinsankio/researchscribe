@@ -12,6 +12,7 @@ ResearchScribe is a planned local-first web application for turning research evi
 - [Feature roadmap and current status](docs/development/roadmap.md)
 - [F00 initialization and manual verification](docs/development/features/F00/README.md)
 - [Development workflow](AGENTS.md)
+- [Claude Code development setup](CLAUDE.md)
 
 ## Launch the local workspace
 
