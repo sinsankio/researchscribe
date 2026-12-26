@@ -79,9 +79,10 @@ function explanation(provider: Provider): string {
     : 'Check to look for Claude API credentials.'
   if (provider.status === 'sign_in_pending') return 'Finish signing in on the ChatGPT page, then return here.'
   if (provider.status === 'connection_lost') return 'The Codex process stopped. Reconnect to start it again.'
-  if (provider.status === 'connected') return provider.key === 'codex'
-    ? 'Ready. Agent analysis also needs verified execution restrictions.'
-    : 'Credentials accepted. Agent analysis also needs verified execution restrictions.'
+  if (provider.status === 'connected') {
+    const ready = provider.key === 'codex' ? 'Ready.' : 'Credentials accepted.'
+    return provider.restrictions.applies ? ready : `${ready} Agent analysis also needs verified execution restrictions.`
+  }
   const tested = provider.tested_versions?.join(', ')
   const reasons: Record<string, string> = {
     not_found: 'Codex CLI not found. Install it, or set RESEARCHSCRIBE_CODEX_PATH before launching, then check again.',
@@ -143,7 +144,7 @@ function details(provider: Provider): [string, ReactNode][] {
 const checkLabels: Record<Key, [string, string][]> = {
   codex: [
     ['launches', 'Program launches blocked by the operating system'],
-    ['network', 'Network limited to HTTPS and the sign-in callback'],
+    ['network', 'TCP connections limited to HTTPS and the sign-in callback port'],
     ['profile', 'Dedicated profile with execution features off'],
     ['protocol', 'Only allowed requests; agent requests declined'],
   ],
@@ -295,7 +296,8 @@ export function AgentProviders() {
 
   useEffect(() => { void load() }, [])
 
-  const pending = view?.providers.some(provider => provider.status === 'sign_in_pending')
+  const pending = view?.providers.some(provider => provider.status === 'sign_in_pending'
+    || (provider.restrictions.verifying && !busy[provider.key]))
   useEffect(() => {
     if (!pending) return
     const timer = setInterval(() => void load(true, true), 2000)

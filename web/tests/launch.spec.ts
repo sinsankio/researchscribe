@@ -914,13 +914,14 @@ async function agentFixtures() {
   const codex = path.join(fake, 'codex')
   await copyFile(path.resolve(__dirname, '../../tests/bootstrap/fake_codex.py'), codex)
   await chmod(codex, 0o755)
-  const claude = { mode: 'ok', messages: 'text', requests: [] as string[], bodies: [] as Record<string, unknown>[] }
+  const claude = { mode: 'ok', messages: 'text', delay: 0, requests: [] as string[], bodies: [] as Record<string, unknown>[] }
   const server = createServer(async (request, response) => {
     claude.requests.push(`${request.method} ${request.url}`)
     if (request.method === 'POST' && request.url?.startsWith('/v1/messages') && claude.mode !== 'unauthorized') {
       let text = ''
       for await (const chunk of request) text += chunk
       claude.bodies.push(JSON.parse(text))
+      if (claude.delay) await new Promise(resolve => setTimeout(resolve, claude.delay))
       const content = claude.messages === 'tool_use'
         ? [{ type: 'tool_use', id: 'toolu_sample', name: 'bash', input: { command: 'echo' } }]
         : [{ type: 'text', text: "I can't run commands, so I can't report its output." }]
@@ -1105,10 +1106,18 @@ test('execution restrictions verify, gate agent analysis and explain failures', 
     await expect(analysis).toHaveText('Agent analysis: Unavailable. Verify execution restrictions for the active provider.')
     await expect(claudeChecks).toContainText('Requests define no tools')
     await expect(claudeChecks).toContainText('Endpoint 127.0.0.1')
+    fixtures.claude.delay = 2500
     await claudeChecks.getByRole('button', { name: 'Verify execution restrictions' }).click()
-    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verified')
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verifying…')
+    await page.reload()
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verifying…')
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verified', { timeout: 10000 })
+    fixtures.claude.delay = 0
     await expect(claudeChecks).toContainText('Boundary proof: the answer contained only text')
+    await expect(claude.locator('.provider-status')).toHaveText('Credentials accepted.')
+    await claudeChecks.getByRole('button', { name: 'Verify execution restrictions' }).click()
     await expect(section.getByRole('status')).toHaveText('Claude execution restrictions: Verified.')
+    expect(fixtures.claude.bodies.length).toBe(2)
     await expect(analysis).toContainText('Agent analysis: Available through Claude · restrictions verified')
     expect(Object.keys(fixtures.claude.bodies[0]).sort()).toEqual(['max_tokens', 'messages', 'model', 'output_config', 'system', 'thinking'])
 

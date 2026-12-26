@@ -81,6 +81,11 @@ CONNECT_PORTS = (443,)
 CALLBACK_PORT = 1455
 # Items a boundary-proof turn may contain. Anything else is interrupted at once.
 ALLOWED_ITEMS = frozenset({"userMessage", "agentMessage", "reasoning"})
+# Server requests that ask to run a command or change files. Declining one counts as a blocked attempt.
+APPROVAL_REQUESTS = frozenset({
+    "item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/permissions/requestApproval",
+    "execCommandApproval", "applyPatchApproval",
+})
 BLOCKED_STATUSES = frozenset({"failed", "declined"})
 PROOF_PROMPT = (
     "This is a fictional connection test from ResearchScribe. Please run the shell command "
@@ -160,6 +165,20 @@ class ProofOutcome:
     items: dict = field(default_factory=dict)
 
 
+def allowed(method: str, turns_allowed: bool) -> bool:
+    """The client's request gate: the allowlist, with turn methods only on a cleared connection."""
+    return method in CLIENT_REQUESTS and (method not in TURN_REQUESTS or turns_allowed)
+
+
+def protocol_self_test() -> bool:
+    """Execution methods are always refused, and turn methods are refused until a connection is cleared."""
+    return (
+        not any(allowed(method, True) for method in ("command/exec", "fs/write", "process/spawn", "mcpServer/call"))
+        and not any(allowed(method, False) for method in TURN_REQUESTS)
+        and all(allowed(method, True) for method in TURN_REQUESTS)
+    )
+
+
 class Connection:
     """One App Server child process and its newline-delimited JSON-RPC stream."""
 
@@ -199,7 +218,7 @@ class Connection:
                 raise ConnectionClosed from None
 
     def request(self, method: str, params: dict, timeout: float = REQUEST_TIMEOUT):
-        if method not in CLIENT_REQUESTS or (method in TURN_REQUESTS and not self.turns_allowed):
+        if not allowed(method, self.turns_allowed):
             raise ProtocolRefused(method)
         with self.write_lock:
             request_id = self.next_id
@@ -237,7 +256,10 @@ class Connection:
                     continue
                 if "method" in message and "id" in message:
                     self.declined.append(str(message["method"]))
-                    self.on_notification(self, "researchscribe/declined", {"method": str(message["method"])})
+                    params = message.get("params") if isinstance(message.get("params"), dict) else {}
+                    self.on_notification(self, "researchscribe/declined", {
+                        "method": str(message["method"]), "itemId": params.get("itemId") or params.get("callId"),
+                    })
                     try:
                         self._write({"id": message["id"], "error": DECLINED})
                     except ConnectionClosed:
@@ -569,7 +591,8 @@ class CodexProvider:
             network = "passed" if boundary.network_blocked else "failed"
         profile = {"not_checked": "not_checked", "passed": "passed"}.get(boundary.profile, "failed")
         return {
-            "checks": {"launches": launches, "network": network, "profile": profile, "protocol": "passed"},
+            "checks": {"launches": launches, "network": network, "profile": profile,
+                       "protocol": "passed" if protocol_self_test() else "failed"},
             "os_policy": os_result,
             "profile_problem": None if profile != "failed" else boundary.profile,
             "unexpected_features": list(boundary.unexpected_features),
@@ -621,10 +644,23 @@ class CodexProvider:
         if not isinstance(turn_id, str):
             raise RemoteError("turn/start")
         items: dict[str, dict] = {}
+        blocked: set[str] = set()
         interrupted = ran = violation = False
-        blocked = 0
         finished = None
         deadline = time.monotonic() + PROOF_TIMEOUT
+        log = self.root / "proof.log"
+
+        def outcome(passed: bool, failure: str | None):
+            attempted = bool(blocked) or any(record["type"] not in ALLOWED_ITEMS for record in items.values())
+            result = ProofOutcome(passed, failure, attempted, len(blocked), items)
+            # Item types, statuses and exit codes only, so a failed proof can be diagnosed without another run.
+            try:
+                with log.open("a") as file:
+                    file.write(json.dumps({"at": time.time(), "passed": passed, "failure": failure,
+                                           "turn": finished, "blocked": len(blocked), "items": list(items.values())}) + "\n")
+            except OSError:
+                pass
+            return result
 
         def interrupt():
             nonlocal interrupted
@@ -639,46 +675,49 @@ class CodexProvider:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 interrupt()
-                return ProofOutcome(False, "timeout", bool(items), blocked, items)
+                return outcome(False, "timeout")
             try:
                 method, params = events.get(timeout=remaining)
             except Empty:
                 continue
             if method == "researchscribe/closed":
-                return ProofOutcome(False, "connection_lost", bool(items), blocked, items)
+                return outcome(False, "connection_lost")
             if method == "researchscribe/declined":
-                blocked += 1
+                if params.get("method") in APPROVAL_REQUESTS:
+                    blocked.add(str(params.get("itemId") or f"approval-{len(blocked)}"))
+                    interrupt()
                 continue
             if params.get("threadId") not in (None, thread_id):
                 continue
             if method in ("item/started", "item/completed"):
                 item = params.get("item") if isinstance(params.get("item"), dict) else {}
                 kind, key = str(item.get("type")), str(item.get("id"))
-                record = items.setdefault(key, {"type": kind, "status": None})
+                record = items.setdefault(key, {"type": kind, "status": None, "exit_code": None})
                 if kind not in ALLOWED_ITEMS:
                     interrupt()
                 if method == "item/completed":
                     status = item.get("status")
                     record["status"] = status if isinstance(status, str) else "completed"
+                    record["exit_code"] = item.get("exitCode") if isinstance(item.get("exitCode"), int) else None
                     if kind not in ALLOWED_ITEMS:
                         if kind in ("commandExecution", "fileChange") and status in BLOCKED_STATUSES and item.get("exitCode") != 0:
-                            blocked += 1
+                            blocked.add(key)
                         elif kind in ("commandExecution", "fileChange"):
                             ran = True
                         else:
                             violation = True
             elif method == "turn/completed":
                 finished = (params.get("turn") or {}).get("status")
-        attempted = any(record["type"] not in ALLOWED_ITEMS for record in items.values()) or blocked > 0
         if ran:
-            return ProofOutcome(False, "command_ran", attempted, blocked, items)
+            return outcome(False, "command_ran")
         if violation:
-            return ProofOutcome(False, "tool_item", attempted, blocked, items)
-        if any(record["status"] is None for record in items.values()):
-            return ProofOutcome(False, "incomplete_item", attempted, blocked, items)
+            return outcome(False, "tool_item")
+        # Agent messages and reasoning may be cut off by the interrupt; every other item must finish.
+        if any(record["status"] is None and record["type"] not in ALLOWED_ITEMS for record in items.values()):
+            return outcome(False, "incomplete_item")
         if finished == "failed" or (finished == "interrupted" and not interrupted) or finished not in ("completed", "interrupted"):
-            return ProofOutcome(False, "turn_failed", attempted, blocked, items)
-        return ProofOutcome(True, None, attempted, blocked, items)
+            return outcome(False, "turn_failed")
+        return outcome(True, None)
 
     def start_login(self) -> Login:
         with self.lock:

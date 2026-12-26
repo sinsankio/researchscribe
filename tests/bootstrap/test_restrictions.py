@@ -100,7 +100,24 @@ class FailClosedTests(RestrictionTestCase):
         self.check("codex")
         self.assertEqual(self.restrictions("codex")["unexpected_features"], ["code_mode_host"])
 
+    def test_unsupported_systems_keep_connection_checks_but_fail_closed(self):
+        with patch.object(landlock, "supported", return_value=False):
+            body = self.providers()
+            self.assertEqual(self.restrictions("codex", body)["os_policy"], "unsupported_system")
+            self.sign_in_codex()
+            restrictions = self.restrictions("codex")
+            self.assertEqual((restrictions["os_policy"], restrictions["checks"]["launches"], restrictions["checks"]["network"]),
+                             ("unsupported_system", "failed", "failed"))
+            body = self.verify("codex")
+            restrictions = self.restrictions("codex", body)
+            self.assertEqual((restrictions["status"], restrictions["failed_check"]), ("failed", "launches"))
+            self.assertNotIn("thread/start", self.methods())
+            self.assertEqual(self.activate("codex").json()["agent_analysis"], "unavailable")
+            response = self.post("/v1/agent/providers/codex/logout")
+            self.assertEqual(self.provider("codex", response.json())["status"], "signed_out")
+
     def test_turn_methods_are_refused_until_the_connection_is_cleared(self):
+        self.assertTrue(codex.protocol_self_test())
         self.check("codex")
         connection = self.app.state.agents.providers["codex"].connection
         for method in ("thread/start", "turn/start", "turn/interrupt"):
@@ -171,12 +188,21 @@ class KernelBoundaryTests(RestrictionTestCase):
         self.scenario(turn="approval")
         self.fresh_codex()
         restrictions = self.restrictions("codex", self.verify("codex"))
-        self.assertEqual((restrictions["status"], restrictions["attempts_blocked"]), ("verified", 2))
+        self.assertEqual((restrictions["status"], restrictions["attempts_blocked"]), ("verified", 1))
         self.assertIn({"id": "approval-2", "error": codex.DECLINED}, self.received())
         self.scenario(turn="text")
         self.fresh_codex()
         restrictions = self.restrictions("codex", self.verify("codex"))
         self.assertEqual((restrictions["status"], restrictions["attempted"]), ("verified", False))
+        # Reasoning cut off by the interrupt is not an unfinished action.
+        self.scenario(turn="reasoning_cut")
+        self.fresh_codex()
+        restrictions = self.restrictions("codex", self.verify("codex"))
+        self.assertEqual((restrictions["status"], restrictions["attempts_blocked"]), ("verified", 1))
+        log = [json.loads(line) for line in (self.data / "codex" / "proof.log").read_text().splitlines()]
+        self.assertEqual(len(log), 6)
+        self.assertEqual({item["type"] for item in log[-1]["items"]}, {"userMessage", "reasoning", "commandExecution", "agentMessage"})
+        self.assertNotIn("researchscribe-boundary-check", (self.data / "codex" / "proof.log").read_text())
 
     def test_codex_proof_recovers_from_a_crash_or_a_stall(self):
         self.sign_in_codex()
@@ -283,6 +309,15 @@ class ClaudeBoundaryTests(RestrictionTestCase):
             self.assertEqual((restrictions["status"], restrictions["failed_check"], restrictions["proof_failure"],
                               restrictions["attempted"]), ("failed", "proof", failure, attempted), mode)
         self.assertEqual(self.activate("claude").json()["agent_analysis_reason"], "restrictions_failed")
+
+    def test_claude_check_and_proof_launch_no_programs(self):
+        def refuse(*args, **kwargs):
+            raise AssertionError("a program launch was attempted")
+
+        with patch("subprocess.Popen", refuse), patch("os.fork", refuse), patch("os.posix_spawn", refuse), \
+                patch("os.execv", refuse), patch("os.system", refuse):
+            self.assertEqual(self.check("claude")["status"], "connected")
+            self.assertEqual(self.restrictions("claude", self.verify("claude"))["status"], "verified")
 
     def test_changed_endpoint_makes_the_verification_stop_applying(self):
         self.verify("claude")

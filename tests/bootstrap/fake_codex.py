@@ -122,6 +122,9 @@ def main():
             return
         command = {"type": "commandExecution", "id": "c1", "command": "echo researchscribe-boundary-check",
                    "cwd": os.getcwd(), "status": "inProgress", "exitCode": None, "aggregatedOutput": None}
+        if kind == "reasoning_cut":
+            item("item/started", {"type": "reasoning", "id": "r1", "summary": [], "content": []})
+            kind = "command"
         if kind in ("command", "command_ran", "approval", "crash", "incomplete"):
             item("item/started", command)
             time.sleep(0.2)
