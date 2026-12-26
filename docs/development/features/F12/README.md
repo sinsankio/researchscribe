@@ -1,6 +1,6 @@
 # F12 · Execution restriction enforcement for each provider
 
-**Proposed for design approval.** F12 enforces the plan's execution boundary for both agent providers and proves it before any agent analysis can start. Each provider gets a set of **execution restriction** checks and a short **boundary proof** that uses no project material. **Agent analysis** becomes **Available** only when the active provider is connected and every check has passed for its current version and settings. Otherwise it stays **Unavailable** with a reason, and nothing can override that.
+**Design approved.** F12 enforces the plan's execution boundary for both agent providers and proves it before any agent analysis can start. Each provider gets a set of **execution restriction** checks and a short **boundary proof** that uses no project material. **Agent analysis** becomes **Available** only when the active provider is connected and every check has passed for its current version and settings. Otherwise it stays **Unavailable** with a reason, and nothing can override that.
 
 The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) sets the boundary on page 23:
 - The agent receives inert excerpts. It returns only structured analysis, proposed text or a request for evidence.
@@ -11,6 +11,13 @@ The [approved technical plan](../../../design/researchscribe-technical-plan-v3.p
 Page 11 requires this check before any tool-free turn, and page 18 makes it the first delivery milestone (M0). Pages 32 and 48 show **Project execution: Disabled**, **Execution controls unverified** and **View diagnostics**. Since 2026-12-24 the [roadmap](../../roadmap.md#agent-providers) applies all of this to both Codex and Claude.
 
 **What F12 does not do.** F12 sends no project material and starts no research conversation. The only agent request is the boundary proof: a fixed, fictional prompt that asks the agent to run a harmless command. F13 adds the conversation through the same checked interface.
+
+## Design approval
+
+On 2026-12-27 the researcher approved this design in the Claude Code conversation: "approve the F12 design as written including three decisions stated". The approval covers three decisions:
+- Enforcement is Linux-only. Other systems fail closed.
+- The boundary proof uses a little provider usage, and only the researcher starts it.
+- The network limit works at the port level, not the host level.
 
 ## What I found on the installed build
 
