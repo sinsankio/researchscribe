@@ -54,6 +54,7 @@ class ActivityTests(unittest.TestCase):
         with closing(sqlite3.connect(self.data / "workspace.sqlite3")) as db, db:
             db.execute("DROP TABLE agent_provider_checks")
             db.execute("DROP TABLE agent_settings")
+            db.execute("DROP TABLE agent_restriction_checks")
             db.execute("DROP TABLE project_events")
             db.execute("PRAGMA user_version = 4")
 

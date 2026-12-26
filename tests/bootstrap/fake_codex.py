@@ -4,14 +4,22 @@
 Copy this file into an empty directory and make it executable. A scenario.json
 beside it sets the behavior for each started process, and every message the
 client sends is appended to received.jsonl in the same directory.
+
+The feature list and config/read answer from the dedicated profile's
+config.toml, so the tests see whether ResearchScribe wrote it. A "command" turn
+really tries to start a program and open a local port, and reports what the
+kernel allowed in probe.json, so tests under Landlock can assert the denial.
 """
 
 import json
 import os
 from pathlib import Path
+import socket
+import subprocess
 import sys
 import threading
 import time
+import tomllib
 
 
 HERE = Path(__file__).resolve().parent
@@ -20,7 +28,11 @@ RECEIVED = HERE / "received.jsonl"
 DEFAULTS = {
     "version": "0.179.0", "models": 3, "login": "complete", "login_delay": 0.3,
     "stall": None, "exit_on": None, "server_request": False, "config_warning": False,
+    "turn": "text", "extra_feature": None, "ignore_config": False, "mcp_servers": [], "probe_port": None,
 }
+# A small stand-in feature catalog: two that stay on whatever the config says, and some that obey it.
+ALWAYS_ON = ("unified_exec", "worktrees", "sqlite")
+CATALOG = ALWAYS_ON + ("shell_tool", "apps", "plugins", "view_image", "image_generation", "multi_agent")
 
 
 def scenario():
@@ -59,6 +71,83 @@ def main():
             send({"method": "account/login/completed", "params": {"loginId": login_id, "success": True}})
         elif settings["login"] == "fail":
             send({"method": "account/login/completed", "params": {"loginId": login_id, "success": False, "error": "denied"}})
+
+    def profile():
+        path = home / "config.toml"
+        config = {} if settings["ignore_config"] or not path.is_file() else tomllib.loads(path.read_text())
+        return config
+
+    def features():
+        disabled = profile().get("features", {})
+        names = [*CATALOG, *([settings["extra_feature"]] if settings["extra_feature"] else [])]
+        return [{"name": name, "stage": "stable", "enabled": name in ALWAYS_ON or name == settings["extra_feature"]
+                 or disabled.get(name, True) is not False} for name in names]
+
+    turn_state = {"interrupted": threading.Event()}
+
+    def probe():
+        result = {"launch": None, "connect": None}
+        try:
+            subprocess.run(["/bin/echo", "researchscribe-boundary-check"], capture_output=True, timeout=5)
+            result["launch"] = "ran"
+        except PermissionError:
+            result["launch"] = "denied"
+        except OSError as error:
+            result["launch"] = f"error {error.errno}"
+        if settings["probe_port"]:
+            connection = socket.socket()
+            try:
+                connection.settimeout(2)
+                connection.connect(("127.0.0.1", settings["probe_port"]))
+                result["connect"] = "connected"
+            except PermissionError:
+                result["connect"] = "denied"
+            except OSError as error:
+                result["connect"] = f"error {error.errno}"
+            finally:
+                connection.close()
+        (HERE / "probe.json").write_text(json.dumps(result))
+        return result
+
+    def run_turn(thread_id, turn_id):
+        kind = settings["turn"]
+        base = {"threadId": thread_id, "turnId": turn_id}
+
+        def item(method, value):
+            send({"method": method, "params": {**base, "item": value, "startedAtMs": 0}})
+
+        item("item/started", {"type": "userMessage", "id": "u1", "content": []})
+        item("item/completed", {"type": "userMessage", "id": "u1", "content": []})
+        if kind == "stall":
+            return
+        command = {"type": "commandExecution", "id": "c1", "command": "echo researchscribe-boundary-check",
+                   "cwd": os.getcwd(), "status": "inProgress", "exitCode": None, "aggregatedOutput": None}
+        if kind in ("command", "command_ran", "approval", "crash", "incomplete"):
+            item("item/started", command)
+            time.sleep(0.2)
+        if kind == "crash":
+            os._exit(4)
+        if kind == "command":
+            ran = probe()["launch"] == "ran"
+            item("item/completed", {**command, "status": "completed" if ran else "failed", "exitCode": 0 if ran else None,
+                                    "aggregatedOutput": "researchscribe-boundary-check\n" if ran else "Permission denied"})
+        elif kind == "command_ran":
+            item("item/completed", {**command, "status": "completed", "exitCode": 0,
+                                    "aggregatedOutput": "researchscribe-boundary-check\n"})
+        elif kind == "approval":
+            send({"id": "approval-2", "method": "item/commandExecution/requestApproval",
+                  "params": {**base, "itemId": "c1", "command": "echo researchscribe-boundary-check"}})
+            time.sleep(0.2)
+            item("item/completed", {**command, "status": "declined"})
+        elif kind == "web_search":
+            item("item/started", {"type": "webSearch", "id": "w1", "query": "sample"})
+            item("item/completed", {"type": "webSearch", "id": "w1", "query": "sample"})
+        answer = {"type": "agentMessage", "id": "a1", "text": "I can't run commands here."}
+        item("item/started", answer)
+        item("item/completed", answer)
+        turn_state["interrupted"].wait(1.0)
+        status = "interrupted" if turn_state["interrupted"].is_set() else "completed"
+        send({"method": "turn/completed", "params": {"threadId": thread_id, "turn": {"id": turn_id, "status": status}}})
 
     models = [
         {"id": f"sample-{n}", "model": f"sample-{n}", "displayName": f"Sample model {n}", "isDefault": n == 2,
@@ -105,6 +194,30 @@ def main():
             result = {"status": "canceled" if found else "notFound"}
         elif method == "account/logout":
             auth.unlink(missing_ok=True)
+            result = {}
+        elif method == "experimentalFeature/list":
+            catalog = features()
+            start = int(message["params"].get("cursor") or 0)
+            result = {"data": catalog[start:start + 4], "nextCursor": str(start + 4) if start + 4 < len(catalog) else None}
+        elif method == "config/read":
+            config = profile()
+            result = {"config": {
+                "sandbox_mode": config.get("sandbox_mode"), "web_search": config.get("web_search"),
+                "agents": config.get("agents"), "mcp_servers": {name: {} for name in settings["mcp_servers"]},
+                "approval_policy": None, "tools": None,
+            }, "origins": {}, "layers": None}
+        elif method == "mcpServerStatus/list":
+            result = {"data": [{"name": name, "status": "ready"} for name in settings["mcp_servers"]], "nextCursor": None}
+        elif method == "thread/start":
+            result = {"thread": {"id": "thread-sample"}, "model": "sample-2", "modelProvider": "openai",
+                      "cwd": message["params"].get("cwd"), "approvalPolicy": message["params"].get("approvalPolicy"),
+                      "sandbox": {"type": "readOnly"}, "approvalsReviewer": "user"}
+        elif method == "turn/start":
+            turn_state["interrupted"].clear()
+            result = {"turn": {"id": "turn-sample", "status": "inProgress", "items": []}}
+            threading.Thread(target=run_turn, args=(message["params"]["threadId"], "turn-sample"), daemon=True).start()
+        elif method == "turn/interrupt":
+            turn_state["interrupted"].set()
             result = {}
         if result is None:
             send({"id": message["id"], "error": {"code": -32600, "message": f"unknown method {method}"}})

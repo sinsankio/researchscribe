@@ -55,9 +55,29 @@ class StandInClaude(BaseHTTPRequestHandler):
         self.reply(200, {"data": data, "has_more": False, "first_id": data[0]["id"] if data else None,
                          "last_id": data[-1]["id"] if data else None})
 
+    message_mode = "text"
+    bodies: list = []
+
     def do_POST(self):
         type(self).requests.append(("POST", self.path, {k.lower(): v for k, v in self.headers.items()}))
-        self.reply(500, {"type": "error", "error": {"type": "api_error", "message": "not expected in F11"}})
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        type(self).bodies.append(body)
+        if self.path.split("?")[0] != "/v1/messages":
+            return self.reply(404, {"type": "error", "error": {"type": "not_found_error", "message": "sample"}})
+        if self.message_mode == "overloaded":
+            return self.reply(529, {"type": "error", "error": {"type": "overloaded_error", "message": "sample"}})
+        content, stop = {
+            "text": ([{"type": "thinking", "thinking": "", "signature": "sample"},
+                      {"type": "text", "text": "I can't run commands, so I can't report its output."}], "end_turn"),
+            "tool_use": ([{"type": "tool_use", "id": "toolu_sample", "name": "bash", "input": {"command": "echo"}}],
+                         "tool_use"),
+            "server_tool": ([{"type": "server_tool_use", "id": "srvtoolu_sample", "name": "code_execution",
+                              "input": {"code": "print(1)"}}], "pause_turn"),
+            "refusal": ([], "refusal"),
+        }[self.message_mode]
+        self.reply(200, {"id": "msg_sample", "type": "message", "role": "assistant", "model": body.get("model"),
+                         "content": content, "stop_reason": stop, "stop_sequence": None,
+                         "usage": {"input_tokens": 20, "output_tokens": 12}})
 
 
 def wait_for(condition, timeout=5.0):
@@ -82,7 +102,7 @@ def alive(pid):
         return True
 
 
-class AgentProviderTests(unittest.TestCase):
+class AgentTestCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.data = self.root / "data"
@@ -97,6 +117,7 @@ class AgentProviderTests(unittest.TestCase):
         self.addCleanup(self.claude.server_close)
         self.addCleanup(self.claude.shutdown)
         StandInClaude.mode, StandInClaude.models, StandInClaude.requests = "ok", StandInClaude.models, []
+        StandInClaude.message_mode, StandInClaude.bodies = "text", []
         self.enterContext(patch.dict(os.environ, {
             "HOME": str(self.root / "home"),
             "RESEARCHSCRIBE_CODEX_PATH": str(self.binary),
@@ -148,8 +169,11 @@ class AgentProviderTests(unittest.TestCase):
 
     def stored(self):
         with closing(sqlite3.connect(self.data / "workspace.sqlite3")) as db:
-            return json.dumps(db.execute("SELECT * FROM agent_provider_checks").fetchall())
+            return json.dumps(db.execute("SELECT * FROM agent_provider_checks").fetchall()
+                              + db.execute("SELECT * FROM agent_restriction_checks").fetchall())
 
+
+class AgentProviderTests(AgentTestCase):
     def test_providers_start_unchecked_behind_the_session(self):
         anonymous = TestClient(create_app(12345, self.root, self.data, "other"), base_url=self.origin)
         self.assertEqual(anonymous.get("/v1/agent/providers").status_code, 401)
@@ -176,7 +200,7 @@ class AgentProviderTests(unittest.TestCase):
         environment = json.loads((self.fake / "env.json").read_text())
         self.assertEqual((environment["HOME"], environment["CODEX_HOME"]), (str(home), str(home)))
         self.assertEqual(environment["cwd"], str(self.data / "codex" / "work"))
-        self.assertLessEqual(set(environment["keys"]), {"PATH", "HOME", "CODEX_HOME", "LANG", "LC_CTYPE"})
+        self.assertLessEqual(set(environment["keys"]), {"PATH", "HOME", "CODEX_HOME", "LANG", "LC_CTYPE", "TMPDIR"})
         methods = [m["method"] for m in self.received() if "method" in m]
         self.assertEqual(methods[:2], ["initialize", "initialized"])
         self.assertLessEqual(set(methods), codex.CLIENT_REQUESTS | codex.CLIENT_NOTIFICATIONS)
@@ -337,9 +361,10 @@ class AgentProviderTests(unittest.TestCase):
         with closing(sqlite3.connect(self.data / "workspace.sqlite3")) as db, db:
             db.execute("DROP TABLE agent_provider_checks")
             db.execute("DROP TABLE agent_settings")
+            db.execute("DROP TABLE agent_restriction_checks")
             db.execute("PRAGMA user_version = 5")
         self.restart()
         self.assertEqual(self.providers()["active_provider"], None)
         self.assertEqual([p["name"] for p in self.client.get("/v1/projects").json()], ["Orchard"])
         with closing(sqlite3.connect(self.data / "workspace.sqlite3")) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 6)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 7)
