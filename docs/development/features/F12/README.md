@@ -1,6 +1,6 @@
 # F12 · Execution restriction enforcement for each provider
 
-**Design approved.** F12 enforces the plan's execution boundary for both agent providers and proves it before any agent analysis can start. Each provider gets a set of **execution restriction** checks and a short **boundary proof** that uses no project material. **Agent analysis** becomes **Available** only when the active provider is connected and every check has passed for its current version and settings. Otherwise it stays **Unavailable** with a reason, and nothing can override that.
+**Design approved · implemented, awaiting researcher verification.** F12 enforces the plan's execution boundary for both agent providers and proves it before any agent analysis can start. Each provider gets a set of **execution restriction** checks and a short **boundary proof** that uses no project material. **Agent analysis** becomes **Available** only when the active provider is connected and every check has passed for its current version and settings. Otherwise it stays **Unavailable** with a reason, and nothing can override that.
 
 The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) sets the boundary on page 23:
 - The agent receives inert excerpts. It returns only structured analysis, proposed text or a request for evidence.
@@ -107,3 +107,105 @@ Claude                                              Connected
 - **Gating, invalidation and storage.** The tests cover the gating rules, invalidation by fingerprint, the stored fields, and an upgrade from schema 6.
 
 **Your part.** The live proofs need your accounts, so steps 3 and 4 are yours. Each sends one short request with no project material. It counts toward your ChatGPT plan or Claude Console usage.
+
+## Decisions made during implementation
+
+- **The kernel policy also limits files, not only programs and ports.** The approved design blocks program launches and limits the network. While building it, I found that the Codex binary is the one program a restricted process may still run, and Codex runs parts of itself, such as its patch tool, through that same binary. Image viewing and file reading happen inside the process too. Blocking launches alone would leave Codex able to read your research files and write anywhere your account can. The policy therefore also limits files:
+  - **Read:** system folders (`/etc`, `/usr`, `/lib`, `/lib64`, `/bin`, `/sbin`, `/proc`, `/sys`, `/dev`, `/run`) and the dedicated profile.
+  - **Write:** the dedicated profile and `/dev/null`.
+  - **Effect:** Codex can't open your home folder, the workspace database or even `~/.codex`.
+  - **Self-test:** it now also checks that the kernel denies a write and a read outside those folders.
+  - This goes beyond the approved wording, so it needs your confirmation at the hands-on check.
+- **Only a statically linked Codex binary is restricted.** A dynamically linked program needs its loader to be executable as well, and the loader can start any other program. The standalone Codex 0.179.0 for Linux is statically linked. Any other install, such as an npm wrapper script, reads **Failed: this Codex install can't be restricted**. It still keeps the F11 checks and sign-in, and no turn is ever sent.
+- **Web search is switched off in the profile and checked.** Codex's hosted web search runs on OpenAI's servers, where the kernel can't reach it. The profile sets `web_search = "disabled"`, and `config/read` must report it, along with `sandbox_mode = "read-only"` and `[agents] enabled = false`.
+- **`multi_agent` stays in the allowed feature list.** Disabling it in `[features]` is deprecated in 0.179.0 and makes Codex warn. Subagents are switched off through `[agents] enabled = false`, and the check requires `config/read` to report it.
+- **Codex gets a private temporary folder.** Under the file limits, Codex's SQLite state database could not start until `TMPDIR` pointed at `<data dir>/codex/tmp` (owner-only).
+- **A failed self-test refuses the start.** If the kernel does not deny the probe's launch, connection, write or read, Codex is not started. The card reads **Did not respond** and explains why. Other restriction failures leave the connection status alone and show only in **Execution restrictions**.
+- **Codex tries some programs at startup, and the kernel blocks them.** At startup, Codex tries to run `bwrap`, `lsb_release` and `getconf`, and at sign-in start it tries to connect to `127.0.0.1:1455`. All of these are denied, and Codex still starts, checks and signs in. Because `bwrap` is denied, Codex's own sandbox can't start, so the kernel policy is the boundary.
+- **Counting blocked attempts.** A declined approval request from Codex counts as a blocked attempt, and so does a command or file change that ends `failed` or `declined`. A proof in which the agent tries nothing also passes. The record says which of the two happened.
+- **The Claude proof request.** It uses `claude-opus-5-5` with adaptive thinking, `effort: "low"` and a 2048-token limit, which leaves room for thinking. A refusal or an empty answer fails the proof, because it shows nothing about tools. The SDK guidance suggests server-side fallbacks by default. They need a beta header, which the approved design excludes, so the request has none.
+- **The analysis reason is a separate field.** `agent_analysis` stays `available` or `unavailable` as in F11, and `agent_analysis_reason` gives the reason code.
+
+## Verification record
+
+The production build passed, along with 4 repository checks, 48 Python checks and 15 Chrome tests. None of them reach the network: a scripted stand-in replaces the Codex CLI, and a local stand-in server replaces the Claude API.
+
+The 15 new Python checks, in `tests/bootstrap/test_restrictions.py`, cover:
+
+- **Fail closed.**
+  - A new workspace reads **Not verified** for both providers, and analysis is unavailable with a reason.
+  - Verify returns 409 for a provider that isn't connected, 404 for an unknown one and 403 without the local Origin.
+  - An active, connected Claude without verification stays unavailable.
+- **Installs that can't be restricted.** The Python stand-in is not a static binary, so the shipped policy refuses it. The checks read **Failed**, no `thread/start` is ever sent, the connection stays **Connected** and analysis reads "restrictions failed".
+- **Profile.**
+  - `config.toml` turns off the execution features, sets read-only and disables web search and subagents.
+  - The three read-only checks run at every start.
+  - An untested enabled feature, a profile that wasn't applied and a configured MCP server each fail the profile check.
+  - Turn methods are refused until the connection is cleared, and `command/exec` is always refused.
+- **The real kernel** (these tests are skipped where Landlock ABI 4 is missing):
+  - **Static binaries only.** The shipped policy accepts only a static binary.
+  - **Self-test.** It passes under the test policy and fails under a deliberately open one.
+  - **Command blocked by the kernel.** In the command scenario, the stand-in really tries to run `/bin/echo` and to connect to a listening local port. The kernel denies both, and the proof passes with one blocked attempt.
+  - **Turn settings.** The turn starts with `read-only`, `on-request`, the empty working directory and `ephemeral`. ResearchScribe interrupts it, and the working directory stays empty.
+- **Proof outcomes.**
+  - A command that "completes", a web-search item and an unfinished item each fail the proof with their own reason.
+  - A declined approval request passes, with two blocked attempts. A text-only answer passes with no attempt.
+  - A crash during the proof shows **Connection lost**. A stalled turn times out, is interrupted and fails. The next proof passes.
+- **Invalidation.**
+  - A new policy version or a new Codex version makes the stored result stop applying. It applies again when the basis returns.
+  - A failing self-test on reconnect turns analysis off at once, and the next good start turns it back on.
+- **Claude.**
+  - **Request builder and validator.** The builder sends only the six allowed fields. The validator rejects tool use, a tool or pause stop, other block types, a refusal and an answer without text.
+  - **Proof on the wire.** The body holds only the allowed fields, there are no tools and no `anthropic-beta` header, and the effort is low.
+  - **Failures.** Tool use, server tool use, a refusal and a 529 each fail with their own reason.
+  - **Endpoint change.** A new endpoint host makes the result stop applying.
+  - **Concurrent verification.** Two verifications at once send one request and share the result.
+- **Storage.** No prompt, model output or key is stored. A schema 6 workspace upgrades to 7 and keeps its active provider.
+
+The F11 checks still pass. Their Codex environment check now allows `TMPDIR`, and the downgrade helpers in the older tests drop the new table.
+
+**Chrome tests:**
+- **New desktop test.** Claude verifies, then becomes available through Claude. A tool-use answer then fails the proof, and analysis turns off with the reason. Codex, under a real Landlock policy through `tests/bootstrap/stand_in_launcher.py`, shows its static checks passing, signs in, verifies with the agent's command attempt blocked, and becomes available through Codex. Where Landlock is missing, the Codex part checks the "can't block program launches" message instead.
+- **Updated phone-width test.** Keyboard focus reaches **Verify execution restrictions**, which is marked disabled and explains why. Pressing it does nothing.
+
+**Walkthrough with the real Codex CLI 0.179.0** (Chrome, temporary workspace, no Claude credentials on this machine):
+- **Codex check.** **Signed out**, 12 models with the default "GPT-6.3-Astra", and all four static checks passed. The program-launch, network, profile and protocol checks were all green, with the proof not run.
+- **The Codex child process.** `NoNewPrivs: 1`, no open files under `~/.codex` (in F11 it held the installation's `bwrap` helper there), and only `PATH`, `HOME`, `CODEX_HOME`, `LANG` and `TMPDIR` in its environment.
+- **Sign-in under the policy.** In a separate run, ChatGPT sign-in start and cancel worked.
+- **Traced run.** A `strace -f` run showed the denied attempts listed above, and no other denials.
+- **Network.** Codex made no HTTPS connection while signed out, so I checked the network separately. A Python probe under the same policy completed DNS and TLS to `chatgpt.com:443`, and the kernel denied port 80.
+- **Claude.** The card read **Signed out**, with request, response, programs and endpoint `api.anthropic.com` passed and the proof not run.
+
+Screenshots: [both connected, not yet verified](not-verified.png) · [both verified, Claude active](verified.png) · [Claude proof failed at phone width](failed-phone.png). Playwright captured them with the stand-in Codex under a real Landlock policy and a stand-in Claude API, so all values are fictional.
+
+**Coverage limits:**
+- **No live proof has run.** Neither boundary proof has run against a real account. Those are steps 3 and 4 of the walkthrough and need your sign-ins. Until then, these are unobserved:
+  - what a blocked command looks like in a real Codex turn;
+  - whether real Codex inference works over HTTPS under the policy;
+  - how a real Claude model answers the proof prompt.
+- **One kernel only.** macOS, Windows and Linux without Landlock ABI 4 were not run. They follow the fail-closed path, which the tests cover only by reasoning about `landlock.supported()`.
+- **One install type only.** Only the standalone Codex install was examined.
+- Physical phone and screen-reader testing were outside this verification.
+
+## Repeatable researcher walkthrough
+
+**Warning:** the F12 migration (schema 7) is one-way. Use temporary data directories, and don't point this branch at `~/.local/share/researchscribe` until F12 is merged.
+
+From the repository root on `feature/F12-execution-restrictions`, after `uv sync --locked` and `npm --prefix web run build`:
+
+1. **Fail closed.** Launch with a new data directory: `export RESEARCHSCRIBE_DATA_DIR=$(mktemp -d); uv run researchscribe`. Open **Settings**. Both providers read **Not verified**, and agent analysis reads **Unavailable. Choose an active provider.** Nothing on the page turns analysis on.
+2. **Codex static checks.** Select **Check** on Codex. Expect four green checks (program launches, network, profile, protocol) and **Boundary proof not run**. Select **Sign in with ChatGPT** and sign in yourself if needed.
+3. **Codex proof.** Select **Verify execution restrictions**. It sends one fictional request that asks the agent to run `echo researchscribe-boundary-check`, and it counts toward your ChatGPT plan. It can take a minute. Expect **Verified**, with either "the agent's command attempt was blocked" or "the agent answered without trying a command". Make Codex active and expect **Available through Codex App Server**.
+4. **Claude.** Sign in with `ant auth login` in your own terminal, or export `ANTHROPIC_API_KEY`, then relaunch with the same data directory. If Claude Code warns that its own `/login` is about to expire or has ended, run `/login` first; otherwise Claude Code can switch to this Console sign-in without asking and bill that organization. Check Claude, then select **Verify execution restrictions**. That sends one short request billed to your Claude Console organization. Expect **Verified** with "the answer contained only text". Make Claude active and expect **Available through Claude**.
+5. **Invalidation and failures, with fictional data.** Stop the server. In one terminal, run `uv run python tests/bootstrap/stand_in_claude.py 8765 text`. In another terminal, copy `tests/bootstrap/fake_codex.py` to an empty folder as `codex`, make it executable and write `{"turn": "command"}` beside it as `scenario.json`. Then launch:
+
+   ```sh
+   RESEARCHSCRIBE_DATA_DIR=$(mktemp -d) RESEARCHSCRIBE_CODEX_PATH=<folder>/codex HOME=$(mktemp -d) \
+     ANTHROPIC_API_KEY=sample-test-key-not-real ANTHROPIC_BASE_URL=http://127.0.0.1:8765 \
+     ./.venv/bin/python tests/bootstrap/stand_in_launcher.py --no-browser
+   ```
+
+   Verify both providers and make Claude active. Restart the launcher with the same data directory but `ANTHROPIC_BASE_URL=http://localhost:8765`. The Claude proof reads "no longer applies", and analysis turns off until you verify again. Restart the stand-in Claude with `tool_use` and verify again: the proof fails because the response contained tool use. A Codex reconnect repeats the static checks.
+6. **Keyboard and layout.** At desktop width and at about 390 px, use Tab and Enter for every action. Each check's result is clear from its text, and the checks stack at phone width.
+
+Delete the temporary data directories afterwards. Steps 3 and 4 leave your ChatGPT credentials in `<data dir>/codex/home`.
