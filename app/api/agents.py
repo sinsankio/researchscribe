@@ -37,6 +37,14 @@ def agent_routes(service: AgentService, require_session):
         key = known(provider)
         return respond(response, lambda: service.check(key))
 
+    @router.post("/providers/{provider}/verify")
+    def verify(provider: str, response: Response):
+        key = known(provider)
+        try:
+            return respond(response, lambda: service.verify(key))
+        except agents.ProviderNotAvailable:
+            raise HTTPException(409, "provider_unavailable") from None
+
     @router.put("/active-provider")
     def active_provider(
         payload: ActiveProviderInput, response: Response,

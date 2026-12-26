@@ -4,7 +4,7 @@ from pathlib import Path
 import sqlite3
 
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 def migrate(db: sqlite3.Connection, version: int):
@@ -114,6 +114,22 @@ def migrate(db: sqlite3.Connection, version: int):
                 model_count INTEGER,
                 default_model TEXT,
                 checked_at TEXT NOT NULL
+            )
+        """)
+    if version < 7:
+        # One verification per provider. Only check names, results and counts are kept:
+        # no prompt, model output, account detail or credential.
+        db.execute("""
+            CREATE TABLE agent_restriction_checks (
+                provider TEXT PRIMARY KEY NOT NULL CHECK (provider IN ('codex', 'claude')),
+                status TEXT NOT NULL CHECK (status IN ('verified', 'failed')),
+                failed_check TEXT,
+                proof_failure TEXT,
+                checks TEXT NOT NULL,
+                attempted INTEGER NOT NULL CHECK (attempted IN (0, 1)),
+                attempts_blocked INTEGER NOT NULL CHECK (attempts_blocked >= 0),
+                fingerprint TEXT,
+                verified_at TEXT NOT NULL
             )
         """)
     if version < SCHEMA_VERSION:
