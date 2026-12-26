@@ -149,7 +149,7 @@ select { min-height: 44px; font: inherit; max-width: 100%; }
 .provider-card { padding: 16px 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
 .provider-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
 .provider-heading h3 { margin: 0; }
-.provider-badge { padding: 4px 12px; border: 1px solid var(--control-border); border-radius: 999px; font-size: .9rem; }
+.provider-badge, .restriction-badge { padding: 4px 12px; border: 1px solid var(--control-border); border-radius: 999px; font-size: .9rem; }
 .provider-connected { background: var(--selected); border-color: var(--action); }
 .provider-not_installed, .provider-version_not_tested, .provider-did_not_respond, .provider-connection_lost { color: var(--error); border-color: var(--error); }
 .provider-status { margin: 12px 0; }
@@ -159,4 +159,17 @@ select { min-height: 44px; font: inherit; max-width: 100%; }
 .provider-card dt { color: var(--muted); }
 .provider-card dd { margin: 0; overflow-wrap: anywhere; }
 .provider-card button[aria-disabled="true"] { opacity: .65; cursor: wait; }
+.restrictions { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.restrictions h4 { margin: 0; font-size: 1rem; }
+.restriction-checks { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.restriction-checks li { display: grid; grid-template-columns: 1.25rem 1fr; gap: 6px; align-items: start; }
+.restriction-mark { font-weight: 700; text-align: center; }
+.restriction-passed .restriction-mark { color: var(--action); }
+.restriction-failed, .restriction-outdated { color: var(--error); }
+.restriction-not_checked, .restriction-not_run { color: var(--muted); }
+.restrictions-verified { background: var(--selected); border-color: var(--action); }
+.restrictions-failed, .restrictions-outdated { color: var(--error); border-color: var(--error); }
+.restrictions .project-actions { margin-top: 8px; }
+.restrictions .provider-hint { margin: 8px 0 0; }
+.provider-card button[aria-disabled="true"][aria-describedby] { cursor: not-allowed; }
 @media (max-width: 759px) { .provider-card dl div { grid-template-columns: 1fr; gap: 2px; } }
