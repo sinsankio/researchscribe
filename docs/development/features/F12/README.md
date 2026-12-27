@@ -1,6 +1,6 @@
 # F12 · Execution restriction enforcement for each provider
 
-**Design approved · implemented, awaiting researcher verification.** F12 enforces the plan's execution boundary for both agent providers and proves it before any agent analysis can start. Each provider gets a set of **execution restriction** checks and a short **boundary proof** that uses no project material. **Agent analysis** becomes **Available** only when the active provider is connected and every check has passed for its current version and settings. Otherwise it stays **Unavailable** with a reason, and nothing can override that.
+**Design approved · implemented, verified by the researcher, in review.** F12 enforces the plan's execution boundary for both agent providers and proves it before any agent analysis can start. Each provider gets a set of **execution restriction** checks and a short **boundary proof** that uses no project material. **Agent analysis** becomes **Available** only when the active provider is connected and every check has passed for its current version and settings. Otherwise it stays **Unavailable** with a reason, and nothing can override that.
 
 The [approved technical plan](../../../design/researchscribe-technical-plan-v3.pdf) sets the boundary on page 23:
 - The agent receives inert excerpts. It returns only structured analysis, proposed text or a request for evidence.
@@ -194,6 +194,15 @@ Screenshots: [both connected, not yet verified](not-verified.png) · [both verif
 - **One kernel only.** macOS, Windows and Linux without Landlock ABI 4 were not run on real machines. A test simulates them by making `landlock.supported()` report no Landlock: check, sign-in and sign-out still work, the restrictions fail on program launches and no turn is sent.
 - **One install type only.** Only the standalone Codex install was examined.
 - Physical phone and screen-reader testing were outside this verification.
+
+## Researcher verification before the pull request
+
+On 2026-12-27 the researcher checked F12 hands-on on two local servers. One used the real Codex CLI with a temporary workspace. The other used stand-ins with fictional data. Afterwards the researcher wrote in the Claude Code conversation: "verified F12, push it and open the PR". This authorizes the pull request. It is not final approval to merge.
+
+**Not shown by this verification:**
+- **No live Codex proof.** The real workspace held no `codex/proof.log` afterwards, so no Codex boundary proof ran against a real account.
+- **No evidence of a Claude proof.** Nothing I can observe shows whether a live Claude proof ran.
+- **Two decisions still need explicit confirmation.** The file read/write limits and the static-binary-only rule go beyond the approved design. The verification message does not mention them, so they need explicit confirmation before final approval.
 
 ## Repeatable researcher walkthrough
 
