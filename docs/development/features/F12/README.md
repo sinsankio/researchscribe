@@ -197,7 +197,7 @@ Screenshots: [both connected, not yet verified](not-verified.png) · [both verif
 
 ## Researcher verification before the pull request
 
-On 2026-12-27 the researcher checked F12 hands-on on two local servers. One used the real Codex CLI with a temporary workspace. The other used stand-ins with fictional data. Afterwards the researcher wrote in the Claude Code conversation: "verified F12, push it and open the PR". This authorizes the pull request. It is not final approval to merge.
+On 2026-12-27 the researcher checked F12 hands-on on two local servers. One used the real Codex CLI with a temporary workspace. The other used stand-ins with fictional data. Afterwards the researcher wrote in the Claude Code conversation: "verified F12, push it and open the PR". This authorizes the pull request, [PR #14](https://github.com/sinsankio/researchscribe/pull/14). It is not final approval to merge.
 
 **Not shown by this verification:**
 - **No live Codex proof.** The real workspace held no `codex/proof.log` afterwards, so no Codex boundary proof ran against a real account.
