@@ -10,12 +10,23 @@ import { createInterface } from 'node:readline'
 
 test.use({ channel: process.env.CHROME_CHANNEL || undefined })
 
-function start(storage: string, extra: Record<string, string> = {}) {
+// Browser tests that need the kernel boundary run the stand-in Codex under a real Landlock policy.
+const landlockSupported = (() => {
+  try {
+    return execFileSync('./.venv/bin/python', ['-c', 'from app.adapters.agents import landlock; print(landlock.supported())'],
+      { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' }).trim() === 'True'
+  } catch { return false }
+})()
+
+function start(storage: string, extra: Record<string, string> = {}, kernel = false) {
   const env: Record<string, string | undefined> = { ...process.env, RESEARCHSCRIBE_DATA_DIR: storage, ...extra }
   if (Object.keys(extra).length) {
     for (const name of Object.keys(env)) if (name.startsWith('ANTHROPIC_') && !(name in extra)) delete env[name]
   }
-  const server = spawn('./.venv/bin/researchscribe', ['--no-browser'], {
+  const [program, args] = kernel
+    ? ['./.venv/bin/python', ['tests/bootstrap/stand_in_launcher.py', '--no-browser']]
+    : ['./.venv/bin/researchscribe', ['--no-browser']]
+  const server = spawn(program, args, {
     cwd: path.resolve(__dirname, '../..'),
     env
   })
@@ -903,9 +914,23 @@ async function agentFixtures() {
   const codex = path.join(fake, 'codex')
   await copyFile(path.resolve(__dirname, '../../tests/bootstrap/fake_codex.py'), codex)
   await chmod(codex, 0o755)
-  const claude = { mode: 'ok', requests: [] as string[] }
-  const server = createServer((request, response) => {
+  const claude = { mode: 'ok', messages: 'text', delay: 0, requests: [] as string[], bodies: [] as Record<string, unknown>[] }
+  const server = createServer(async (request, response) => {
     claude.requests.push(`${request.method} ${request.url}`)
+    if (request.method === 'POST' && request.url?.startsWith('/v1/messages') && claude.mode !== 'unauthorized') {
+      let text = ''
+      for await (const chunk of request) text += chunk
+      claude.bodies.push(JSON.parse(text))
+      if (claude.delay) await new Promise(resolve => setTimeout(resolve, claude.delay))
+      const content = claude.messages === 'tool_use'
+        ? [{ type: 'tool_use', id: 'toolu_sample', name: 'bash', input: { command: 'echo' } }]
+        : [{ type: 'text', text: "I can't run commands, so I can't report its output." }]
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(JSON.stringify({ id: 'msg_sample', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content,
+        stop_reason: claude.messages === 'tool_use' ? 'tool_use' : 'end_turn', stop_sequence: null,
+        usage: { input_tokens: 20, output_tokens: 12 } }))
+      return
+    }
     const failing = claude.mode === 'unauthorized' || request.method !== 'GET'
     response.writeHead(failing ? 401 : 200, { 'Content-Type': 'application/json' })
     response.end(JSON.stringify(failing
@@ -948,7 +973,7 @@ test('agent providers check, sign in, switch and recover', async ({ page }) => {
     await expect(none).toBeChecked()
     await expect(codex.locator('.provider-badge')).toHaveText('Not checked')
     await expect(codexRadio).toBeDisabled()
-    await expect(section).toContainText('Agent analysis: Unavailable until execution restrictions are verified.')
+    await expect(section.locator('.agent-analysis')).toHaveText('Agent analysis: Unavailable. Choose an active provider.')
 
     await codex.getByRole('button', { name: 'Check' }).click()
     await expect(codex.locator('.provider-badge')).toHaveText('Signed out')
@@ -1004,6 +1029,7 @@ test('agent providers check, sign in, switch and recover', async ({ page }) => {
     await expect(section).toContainText('Claude is still the active provider but is unavailable: signed out.')
     await expect(claudeRadio).toBeChecked()
     expect(fixtures.claude.requests.every(request => request.startsWith('GET /v1/models'))).toBe(true)
+    await expect(claude.locator('.restriction-badge')).toHaveText('Not verified')
   } finally {
     await application.stop()
     await fixtures.close()
@@ -1029,6 +1055,13 @@ test('agent providers explain missing tools by keyboard at phone width', async (
     await expect(codex).toContainText('Codex CLI not found.')
     await expect(codex.getByRole('button', { name: 'Check again' })).toBeFocused()
     await page.keyboard.press('Tab')
+    const verify = codex.getByRole('button', { name: 'Verify execution restrictions' })
+    await expect(verify).toBeFocused()
+    await expect(verify).toHaveAttribute('aria-disabled', 'true')
+    await expect(verify).toHaveAccessibleDescription(/Available once the provider is connected\./)
+    await page.keyboard.press('Enter')
+    await expect(codex.locator('.restriction-badge')).toHaveText('Not verified')
+    await page.keyboard.press('Tab')
     await expect(claude.getByRole('button', { name: 'Check' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(claude.locator('.provider-badge')).toHaveText('Signed out')
@@ -1040,6 +1073,80 @@ test('agent providers explain missing tools by keyboard at phone width', async (
     expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect(fixtures.claude.requests).toEqual([])
+  } finally {
+    await application.stop()
+    await fixtures.close()
+  }
+})
+
+test('execution restrictions verify, gate agent analysis and explain failures', async ({ page }) => {
+  const fixtures = await agentFixtures()
+  const env = {
+    RESEARCHSCRIBE_CODEX_PATH: fixtures.codex, HOME: path.join(fixtures.temp, 'home'),
+    ANTHROPIC_API_KEY: 'sample-test-key-not-real', ANTHROPIC_BASE_URL: fixtures.base,
+  }
+  await fixtures.scenario({ turn: 'command', login_delay: 0.2 })
+  const application = start(path.join(fixtures.temp, 'data'), env, true)
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(await application.link())
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    const section = page.getByRole('region', { name: 'Agent providers' })
+    const analysis = section.locator('.agent-analysis')
+    const codex = section.getByRole('article', { name: 'Codex App Server' })
+    const claude = section.getByRole('article', { name: 'Claude' })
+    const codexChecks = codex.getByRole('region', { name: 'Execution restrictions' })
+    const claudeChecks = claude.getByRole('region', { name: 'Execution restrictions' })
+    await expect(codexChecks.locator('.restriction-badge')).toHaveText('Not verified')
+    await expect(claudeChecks).toContainText('Boundary proof not run')
+
+    await claude.getByRole('button', { name: 'Check' }).click()
+    await expect(claude.locator('.provider-badge')).toHaveText('Connected')
+    await section.getByRole('radio', { name: /^Claude/ }).check()
+    await expect(analysis).toHaveText('Agent analysis: Unavailable. Verify execution restrictions for the active provider.')
+    await expect(claudeChecks).toContainText('Requests define no tools')
+    await expect(claudeChecks).toContainText('Endpoint 127.0.0.1')
+    fixtures.claude.delay = 2500
+    await claudeChecks.getByRole('button', { name: 'Verify execution restrictions' }).click()
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verifying…')
+    await page.reload()
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verifying…')
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verified', { timeout: 10000 })
+    fixtures.claude.delay = 0
+    await expect(claudeChecks).toContainText('Boundary proof: the answer contained only text')
+    await expect(claude.locator('.provider-status')).toHaveText('Credentials accepted.')
+    await claudeChecks.getByRole('button', { name: 'Verify execution restrictions' }).click()
+    await expect(section.getByRole('status')).toHaveText('Claude execution restrictions: Verified.')
+    expect(fixtures.claude.bodies.length).toBe(2)
+    await expect(analysis).toContainText('Agent analysis: Available through Claude · restrictions verified')
+    expect(Object.keys(fixtures.claude.bodies[0]).sort()).toEqual(['max_tokens', 'messages', 'model', 'output_config', 'system', 'thinking'])
+
+    fixtures.claude.messages = 'tool_use'
+    await claudeChecks.getByRole('button', { name: 'Verify execution restrictions' }).click()
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Failed')
+    await expect(claudeChecks).toContainText('Boundary proof failed. The response contained tool use, so it was rejected.')
+    await expect(analysis).toHaveText('Agent analysis: Unavailable. Execution restriction verification failed for the active provider.')
+    fixtures.claude.messages = 'text'
+    await claudeChecks.getByRole('button', { name: 'Verify execution restrictions' }).click()
+    await expect(claudeChecks.locator('.restriction-badge')).toHaveText('Verified')
+
+    await codex.getByRole('button', { name: 'Check' }).click()
+    await expect(codex.locator('.provider-badge')).toHaveText('Signed out')
+    if (!landlockSupported) {
+      await expect(codexChecks).toContainText("This system can't block program launches, so agent analysis stays off.")
+      return
+    }
+    await expect(codexChecks).toContainText('Program launches blocked by the operating system')
+    await expect(codexChecks).toContainText('Dedicated profile with execution features off')
+    await codex.getByRole('button', { name: 'Sign in with ChatGPT' }).click()
+    await expect(codex.locator('.provider-badge')).toHaveText('Connected', { timeout: 10000 })
+    await codexChecks.getByRole('button', { name: 'Verify execution restrictions' }).click()
+    await expect(codexChecks.locator('.restriction-badge')).toHaveText('Verified', { timeout: 20000 })
+    await expect(codexChecks).toContainText("Boundary proof: the agent's command attempt was blocked")
+    await expect(codexChecks).toContainText('for Codex 0.179.0')
+    await section.getByRole('radio', { name: /Codex App Server/ }).check()
+    await expect(analysis).toContainText('Agent analysis: Available through Codex App Server')
+    expect(JSON.parse(await readFile(path.join(fixtures.fake, 'probe.json'), 'utf8')).launch).toBe('denied')
   } finally {
     await application.stop()
     await fixtures.close()

@@ -218,3 +218,11 @@ From the repository root on `feature/F11-agent-provider-connections`, after `uv 
 6. **Keyboard and layout.** At desktop width and at about 390 px, use Tab and Enter for every action. Each status reads clearly as text. Focus stays on the button you used, or moves to the card's status line when that button disappears.
 
 Delete the temporary data directories afterwards. Step 2 leaves your ChatGPT credentials in `<data dir>/codex/home`.
+
+## Merge checkpoint
+
+Sineth gave final approval in the Claude Code conversation on 2026-12-24: “PR #13 is accepted, merge it.” Before that, Sineth tested the feature on three local servers I launched (no providers, the real Codex CLI, and stand-ins with fictional data). Sineth then asked for the PR: “verified F11, push it and open the PR”. When I read the PR, it had no comments or reviews, so the conversation is the approval reference.
+
+GitHub shows that `sinsankio` merged [PR #13](https://github.com/sinsankio/researchscribe/pull/13) on 2026-12-24 at 10:47:34 UTC as `12efa44b8fb6d60cd9d1d2371fbe2da710780fc4`. It is a two-parent merge commit of main `ecf62d7` and the branch head `6fa1edc`. Claude did not run the merge. All four GitHub checks passed on the final head.
+
+Local main was fast-forwarded to the same commit and matched origin/main. On the merged checkout, the production build, 4 repository checks, 33 Python checks and 14 Chrome tests passed.
