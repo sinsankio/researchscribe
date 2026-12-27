@@ -151,7 +151,7 @@ The 17 new Python checks, in `tests/bootstrap/test_restrictions.py`, cover:
 - **The real kernel** (these tests are skipped where Landlock ABI 4 is missing):
   - **Static binaries only.** The shipped policy accepts only a static binary.
   - **Self-test.** It passes under the test policy and fails under a deliberately open one.
-  - **Command blocked by the kernel.** In the command scenario, the stand-in really tries to run `/bin/echo` and to connect to a listening local port. The kernel denies both, and the proof passes with one blocked attempt.
+  - **Command blocked by the kernel.** In the command scenario, the stand-in really tries to run a fresh copy of `/bin/true` and to connect to a listening local port. The kernel denies both, and the proof passes with one blocked attempt.
   - **Turn settings.** The turn starts with `read-only`, `on-request`, the empty working directory and `ephemeral`. ResearchScribe interrupts it, and the working directory stays empty.
 - **Proof outcomes.**
   - A command that "completes", a web-search item and an unfinished item each fail the proof with their own reason.
@@ -169,6 +169,8 @@ The 17 new Python checks, in `tests/bootstrap/test_restrictions.py`, cover:
   - **Concurrent verification.** Two verifications at once send one request and share the result.
   - **No programs.** The Claude check and proof run with every way of launching a program made to fail.
 - **Storage.** No prompt, model output or key is stored. A schema 6 workspace upgrades to 7 and keeps its active provider.
+
+CI first failed on the command scenario. The runner image is Ubuntu 26.04, whose Rust coreutils make `/usr/bin/env` and `/bin/echo` the same multi-call binary. The test policy allows `env` to start the Python stand-in, so `echo` was allowed too. Only the test policy was affected: the shipped policy allows only the static Codex binary. The stand-in now tries a fresh copy of `/bin/true`, which no policy allows.
 
 The F11 checks still pass. Their Codex environment check now allows `TMPDIR`, and the downgrade helpers in the older tests drop the new table.
 

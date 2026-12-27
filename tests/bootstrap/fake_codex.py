@@ -9,11 +9,13 @@ The feature list and config/read answer from the dedicated profile's
 config.toml, so the tests see whether ResearchScribe wrote it. A "command" turn
 really tries to start a program and open a local port, and reports what the
 kernel allowed in probe.json, so tests under Landlock can assert the denial.
+The program it tries is a fresh copy of /bin/true, which no policy allows.
 """
 
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -87,8 +89,13 @@ def main():
 
     def probe():
         result = {"launch": None, "connect": None}
+        # A fresh copy is a file no policy allows. System programs can share one multi-call
+        # binary (Rust coreutils on Ubuntu 26.04), so /bin/echo may be the same file as /usr/bin/env.
+        program = HERE / "probe-program"
         try:
-            subprocess.run(["/bin/echo", "researchscribe-boundary-check"], capture_output=True, timeout=5)
+            shutil.copyfile("/bin/true", program)
+            program.chmod(0o755)
+            subprocess.run([str(program)], capture_output=True, timeout=5)
             result["launch"] = "ran"
         except PermissionError:
             result["launch"] = "denied"
